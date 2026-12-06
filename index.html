@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#07090f" />
+  <meta name="theme-color" content="#05070d" />
   <title>夜の錬金術師 | Nocturnal Alchemist</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
-  <!-- 背景パーティクル＆演出用フルスクリーンCanvas -->
+  <!-- 背景パーティクル＆爆発演出Canvas -->
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
   <div class="bg-vignette" aria-hidden="true"></div>
   <div class="bg-grain" aria-hidden="true"></div>
@@ -19,6 +19,7 @@
   <!-- レア・ゴール達成時の全画面カットイン -->
   <div id="cutin-overlay" class="cutin-overlay hidden" aria-hidden="true">
     <div class="cutin-ring"></div>
+    <div class="cutin-ring ring-2"></div>
     <div class="cutin-content">
       <div id="cutin-sub" class="cutin-sub">MIRACLE TRANSMUTATION</div>
       <div id="cutin-title" class="cutin-title">奇跡錬成</div>
@@ -57,7 +58,7 @@
       </div>
     </div>
 
-    <!-- メインコンテンツ -->
+    <!-- メインビュー -->
     <main class="main-view">
 
       <!-- ================= TAB 1: 調合 ================= -->
@@ -65,98 +66,42 @@
         <!-- 並列フラスコ切替バー -->
         <div id="flask-tabs" class="flask-tabs"></div>
 
-        <!-- 錬成ステージ -->
+        <!-- 3D WebGL 錬成ステージ -->
         <div id="alchemy-stage" class="alchemy-stage state-idle">
           <div class="stage-corner tl"></div>
           <div class="stage-corner tr"></div>
           <div class="stage-corner bl"></div>
           <div class="stage-corner br"></div>
 
-          <!-- 上部ステータス＆予兆ラベル -->
+          <!-- Three.js 3D レンダリングキャンバス -->
+          <canvas id="stage-3d-canvas" class="stage-3d-canvas"></canvas>
+
+          <!-- 上部HUD -->
           <div class="stage-hud">
             <span id="stage-phase-badge" class="phase-badge">待機中</span>
-            <span id="stage-recipe-hint" class="recipe-hint">素材を2つ選んでください</span>
+            <span id="stage-recipe-hint" class="recipe-hint">素材を2〜4個選んでください</span>
           </div>
 
-          <!-- 背景の天球儀＆魔法陣（SVG） -->
-          <div class="astrolabe-wrap" aria-hidden="true">
-            <svg id="astrolabe-svg" viewBox="0 0 320 320" class="astrolabe-svg">
-              <defs>
-                <radialGradient id="astroGlow" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stop-color="#f3d98b" stop-opacity="0.22" />
-                  <stop offset="60%" stop-color="#d4af37" stop-opacity="0.06" />
-                  <stop offset="100%" stop-color="#d4af37" stop-opacity="0" />
-                </radialGradient>
-              </defs>
-              <circle cx="160" cy="160" r="145" fill="url(#astroGlow)" />
-              <g class="astro-ring-outer">
-                <circle cx="160" cy="160" r="142" fill="none" stroke="rgba(212,175,55,0.28)" stroke-width="1" />
-                <circle cx="160" cy="160" r="134" fill="none" stroke="rgba(212,175,55,0.18)" stroke-width="0.8" stroke-dasharray="3 6" />
-                <line x1="160" y1="14" x2="160" y2="306" stroke="rgba(212,175,55,0.12)" stroke-width="0.7" />
-                <line x1="14" y1="160" x2="306" y2="160" stroke="rgba(212,175,55,0.12)" stroke-width="0.7" />
-                <circle cx="160" cy="18" r="3" fill="#f3d98b" opacity="0.7" />
-                <circle cx="160" cy="302" r="3" fill="#f3d98b" opacity="0.7" />
-                <circle cx="18" cy="160" r="3" fill="#f3d98b" opacity="0.7" />
-                <circle cx="302" cy="160" r="3" fill="#f3d98b" opacity="0.7" />
-              </g>
-              <g class="astro-ring-mid">
-                <circle cx="160" cy="160" r="108" fill="none" stroke="rgba(212,175,55,0.34)" stroke-width="1" />
-                <polygon points="160,54 252,213 68,213" fill="none" stroke="rgba(212,175,55,0.2)" stroke-width="0.8" />
-                <polygon points="160,266 252,107 68,107" fill="none" stroke="rgba(212,175,55,0.2)" stroke-width="0.8" />
-              </g>
-              <g class="astro-ring-inner">
-                <circle cx="160" cy="160" r="76" fill="none" stroke="rgba(243,217,139,0.28)" stroke-width="1" stroke-dasharray="14 6 2 6" />
-                <ellipse cx="160" cy="160" rx="108" ry="42" fill="none" stroke="rgba(212,175,55,0.24)" stroke-width="0.8" transform="rotate(-24 160 160)" />
-                <ellipse cx="160" cy="160" rx="108" ry="42" fill="none" stroke="rgba(212,175,55,0.18)" stroke-width="0.8" transform="rotate(36 160 160)" />
-              </g>
+          <!-- 3D回転ヒント（析出完了時に表示） -->
+          <div id="stage-drag-hint" class="stage-drag-hint hidden">✦ ドラッグで3D標本を回転</div>
+
+          <!-- 逆転昇格用：黒い煤＋黄金亀裂オーバーレイ（3Dと連動） -->
+          <div id="soot-overlay" class="soot-overlay">
+            <svg class="gold-cracks-svg" viewBox="0 0 320 320" aria-hidden="true">
+              <path class="crack-path c1" d="M160,24 L146,96 L184,152 L138,224 L168,296" />
+              <path class="crack-path c2" d="M44,136 L112,148 L184,152 L260,124 L296,144" />
+              <path class="crack-path c3" d="M72,252 L138,224 L212,208 L276,248" />
+              <path class="crack-path c4" d="M88,64 L146,96 L224,76" />
             </svg>
           </div>
 
-          <!-- 中央ガラスフラスコ＆結晶マウント -->
-          <div id="flask-container" class="flask-container">
-            <div class="flask-aura" id="flask-aura"></div>
-
-            <!-- アランビック型フラスコ -->
-            <div class="flask-vessel">
-              <div class="flask-neck">
-                <div class="flask-rim"></div>
-              </div>
-              <div class="flask-bulb">
-                <div id="flask-liquid" class="flask-liquid">
-                  <div class="liquid-surface"></div>
-                  <div class="bubble b1"></div>
-                  <div class="bubble b2"></div>
-                  <div class="bubble b3"></div>
-                  <div class="bubble b4"></div>
-                </div>
-                <!-- 完成アイテムSVG表示領域 -->
-                <div id="result-svg-mount" class="result-svg-mount"></div>
-                <!-- ガラスの反射ハイライト -->
-                <div class="flask-shine"></div>
-                <!-- 逆転昇格用：黒い煤＋黄金の亀裂オーバーレイ -->
-                <div id="soot-overlay" class="soot-overlay">
-                  <svg id="gold-cracks-svg" class="gold-cracks-svg" viewBox="0 0 160 160" aria-hidden="true">
-                    <path class="crack-path c1" d="M80,14 L73,48 L92,76 L69,112 L84,148" />
-                    <path class="crack-path c2" d="M22,68 L56,74 L92,76 L130,62 L148,72" />
-                    <path class="crack-path c3" d="M36,126 L69,112 L106,104 L138,124" />
-                    <path class="crack-path c4" d="M44,32 L73,48 L112,38" />
-                  </svg>
-                </div>
-              </div>
-            </div>
-
-            <!-- バーナーと炎 -->
-            <div class="burner-unit">
-              <div id="burner-flame" class="burner-flame flame-idle">
-                <div class="flame-outer"></div>
-                <div class="flame-inner"></div>
-                <div class="flame-core"></div>
-              </div>
-              <div class="burner-stand"></div>
-            </div>
+          <!-- 属性ベクトルオーラ表示（ステージ下部） -->
+          <div id="vector-hud" class="vector-hud hidden">
+            <div id="vector-pills" class="vector-pills"></div>
+            <div id="latent-readout" class="latent-readout"></div>
           </div>
 
-          <!-- 進行バー（蒸留中） -->
+          <!-- 蒸留プログレスバー -->
           <div id="brew-progress-wrap" class="brew-progress-wrap hidden">
             <div class="brew-progress-track">
               <div id="brew-progress-fill" class="brew-progress-fill"></div>
@@ -165,12 +110,13 @@
           </div>
         </div>
 
-        <!-- 鑑定結果カード（抽出完了後に表示） -->
+        <!-- 鑑定結果カード -->
         <div id="appraisal-card" class="appraisal-card hidden">
           <div class="appraisal-head">
             <div class="appraisal-badges">
               <span id="res-rank-badge" class="rank-badge rank-C">C</span>
               <span id="res-tier-badge" class="tier-badge">Tier 2</span>
+              <span id="res-mode-badge" class="mode-badge hidden">深層ベクトル錬成</span>
               <span id="res-variant-badge" class="variant-badge hidden">★ レア亜種</span>
               <span id="res-new-badge" class="new-badge hidden">NEW</span>
             </div>
@@ -196,26 +142,38 @@
           </button>
         </div>
 
-        <!-- 調合スロット＆実行コントロール（待機中に表示） -->
+        <!-- 4スロット調合コントロール -->
         <div id="synthesis-controls" class="synthesis-controls">
-          <div class="slots-row">
+          <div class="slots-grid-4">
             <button id="slot-btn-0" class="material-slot" data-slot="0">
-              <span class="slot-index">Ⅰ</span>
+              <span class="slot-index">Ⅰ 主材</span>
               <div id="slot-content-0" class="slot-empty">
                 <span class="slot-plus">＋</span>
                 <span class="slot-placeholder">素材を選択</span>
               </div>
             </button>
 
-            <div class="slot-connector" aria-hidden="true">
-              <span class="connector-symbol">✧</span>
-            </div>
-
             <button id="slot-btn-1" class="material-slot" data-slot="1">
-              <span class="slot-index">Ⅱ</span>
+              <span class="slot-index">Ⅱ 主材</span>
               <div id="slot-content-1" class="slot-empty">
                 <span class="slot-plus">＋</span>
                 <span class="slot-placeholder">素材を選択</span>
+              </div>
+            </button>
+
+            <button id="slot-btn-2" class="material-slot slot-optional" data-slot="2">
+              <span class="slot-index">Ⅲ 触媒</span>
+              <div id="slot-content-2" class="slot-empty">
+                <span class="slot-plus">＋</span>
+                <span class="slot-placeholder">任意・重複可</span>
+              </div>
+            </button>
+
+            <button id="slot-btn-3" class="material-slot slot-optional" data-slot="3">
+              <span class="slot-index">Ⅳ 触媒</span>
+              <div id="slot-content-3" class="slot-empty">
+                <span class="slot-plus">＋</span>
+                <span class="slot-placeholder">任意・重複可</span>
               </div>
             </button>
           </div>
@@ -296,7 +254,6 @@
 
       <!-- ================= TAB 4: 標本棚 ================= -->
       <section id="tab-cabinet" class="tab-panel">
-        <!-- 特等展示ケース（お気に入り3枠ライトアップ） -->
         <div class="showcase-panel">
           <div class="showcase-header">
             <span class="showcase-title">WUNDERKAMMER — 特別展示</span>
@@ -307,7 +264,7 @@
 
         <div class="cabinet-toolbar">
           <div class="cabinet-count">
-            収蔵数：<span id="cabinet-used">0</span> / <span id="cabinet-max">30</span>
+            収蔵数：<span id="cabinet-used">0</span> / <span id="cabinet-max">35</span>
           </div>
           <div class="cabinet-controls">
             <select id="cabinet-sort" class="select-input" aria-label="並び替え">
@@ -325,7 +282,7 @@
 
     </main>
 
-    <!-- 下部ナビゲーション（片手親指操作向け） -->
+    <!-- 下部ナビゲーション -->
     <nav class="bottom-nav" aria-label="メインナビゲーション">
       <button class="nav-btn active" data-tab="atelier">
         <span class="nav-icon">⚗</span>
@@ -352,7 +309,7 @@
       <div class="modal-header">
         <div>
           <div class="modal-title" id="picker-title">素材を選択</div>
-          <div class="modal-sub">基礎素材も、合成した標本も投入できます</div>
+          <div class="modal-sub">同じ素材の重複投入・精製物の再投入も自由に行えます</div>
         </div>
         <button class="modal-close" data-close-modal="picker-modal">✕</button>
       </div>
@@ -366,7 +323,7 @@
     </div>
   </div>
 
-  <!-- ================= モーダル：標本・図鑑詳細 ================= -->
+  <!-- ================= モーダル：標本・図鑑詳細（3Dプレビュー対応） ================= -->
   <div id="detail-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
       <button class="modal-close float-close" data-close-modal="detail-modal">✕</button>
@@ -394,6 +351,6 @@
   </div>
 
   <script src="./data.js"></script>
-  <script src="./app.js"></script>
+  <script type="module" src="./app.js"></script>
 </body>
 </html>

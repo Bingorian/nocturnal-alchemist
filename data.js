@@ -1,45 +1,70 @@
 /* =========================================================
-   夜の錬金術師 — NOCTURNE ALCHEMIST
-   Master Data: Ranks, Mutations, Upgrades, 117 Items & 78 Recipes
+   夜の錬金術師 — NOCTURNAL ALCHEMIST v2.0
+   Master Data + 16D Hybrid Embedding Vector Engine
+   (8 Visible Elemental Axes + 8 Latent Semantic Dimensions)
    ========================================================= */
 
 window.GAME_DATA = (() => {
   // 品質ランク定義（S〜Eの6段階）
   const RANKS = [
-    { key: "S", score: 6, mult: 4.2, minP: 95.0, maxP: 99.9, color: "#ffd978", label: "至高" },
-    { key: "A", score: 5, mult: 2.5, minP: 85.0, maxP: 94.9, color: "#d294ff", label: "極上" },
-    { key: "B", score: 4, mult: 1.65, minP: 70.0, maxP: 84.9, color: "#6ed3ff", label: "上質" },
-    { key: "C", score: 3, mult: 1.15, minP: 50.0, maxP: 69.9, color: "#6be2a8", label: "良質" },
-    { key: "D", score: 2, mult: 0.78, minP: 30.0, maxP: 49.9, color: "#b6bfd1", label: "粗製" },
-    { key: "E", score: 1, mult: 0.45, minP: 10.0, maxP: 29.9, color: "#7d828f", label: "不純" },
+    { key: "S", score: 6, mult: 4.2, minP: 95.0, maxP: 99.9, color: "#ffdc7a", label: "至高" },
+    { key: "A", score: 5, mult: 2.5, minP: 85.0, maxP: 94.9, color: "#d89eff", label: "極上" },
+    { key: "B", score: 4, mult: 1.65, minP: 70.0, maxP: 84.9, color: "#6ed6ff", label: "上質" },
+    { key: "C", score: 3, mult: 1.15, minP: 50.0, maxP: 69.9, color: "#6be6ae", label: "良質" },
+    { key: "D", score: 2, mult: 0.78, minP: 30.0, maxP: 49.9, color: "#b6bfd4", label: "粗製" },
+    { key: "E", score: 1, mult: 0.45, minP: 10.0, maxP: 29.9, color: "#7d8392", label: "不純" },
   ];
 
-  // 低確率の個体差（変異タグ）
+  // 可視8属性軸（プレイヤーにオーラとして表示）
+  const VISIBLE_AXES = [
+    { idx: 0, key: "flora",  label: "植物", color: "#9ee8a8" },
+    { idx: 1, key: "ignis",  label: "炎火", color: "#ff9b5c" },
+    { idx: 2, key: "aqua",   label: "水海", color: "#70d6ff" },
+    { idx: 3, key: "vitrum", label: "鉱硝", color: "#d6e6ff" },
+    { idx: 4, key: "metal",  label: "金属", color: "#f3c76b" },
+    { idx: 5, key: "arcana", label: "神秘", color: "#cf92ff" },
+    { idx: 6, key: "astra",  label: "星天", color: "#7da8ff" },
+    { idx: 7, key: "vita",   label: "生命", color: "#ff789c" },
+  ];
+
+  // 潜在8次元（非表示の内部表現：揮発/光学/熱性/精密/流動/深淵/古層/調和）
+  const LATENT_SIGNATURES = [
+    ["静謐凝縮", "高揮発性"],
+    ["不透明重厚", "高屈折透明"],
+    ["極低温結晶", "高熱変成"],
+    ["自然有機体", "精密幾何学"],
+    ["剛体結晶", "芳香流体"],
+    ["白昼純光", "夜陰深淵"],
+    ["刹那反応", "太古封時"],
+    ["未分化相", "完全調和相"],
+  ];
+
+  // 変異タグ
   const MUTATIONS = {
-    nebula: { id: "nebula", name: "星雲内包", mult: 1.85, fx: "fx-nebula", desc: "内部に淡い紫紺の星屑が漂う希少個体。" },
-    aurora: { id: "aurora", name: "月光屈折", mult: 1.75, fx: "fx-aurora", desc: "光を受けるたび縁が極光色に揺らめく。" },
-    twin:   { id: "twin",   name: "双晶構造", mult: 1.65, fx: "fx-twin",   desc: "二つの結晶核が美しく寄り添い絡み合う。" },
-    purity: { id: "purity", name: "絶対純度", mult: 2.10, fx: "fx-purity", desc: "不純物ゼロ。黄金の十字閃光を宿す奇跡。" },
-    astral: { id: "astral", name: "星辰共鳴", mult: 2.40, fx: "fx-purity", desc: "天球儀と共鳴し微かな和音を響かせる。" },
+    nebula: { id: "nebula", name: "星雲内包", mult: 1.85, desc: "内部に淡い紫紺の星屑が漂う希少個体。" },
+    aurora: { id: "aurora", name: "月光屈折", mult: 1.75, desc: "光を受けるたび縁が極光色に揺らめく。" },
+    twin:   { id: "twin",   name: "双晶構造", mult: 1.65, desc: "二つの結晶核が美しく寄り添い絡み合う。" },
+    purity: { id: "purity", name: "絶対純度", mult: 2.10, desc: "不純物ゼロ。黄金の十字閃光を宿す奇跡。" },
+    astral: { id: "astral", name: "星辰共鳴", mult: 2.40, desc: "天球儀と共鳴し微かな和音を響かせる。" },
   };
 
-  // アトリエランク昇格条件（発見図鑑数で解放）
+  // アトリエランク
   const ATELIER_RANKS = [
-    { rank: 1, roman: "I",   title: "路地裏の見習い",   needDex: 0,  unlockMsg: "初期素材4種が市場に並びます" },
-    { rank: 2, roman: "II",  title: "夜霧の調合師",     needDex: 10, unlockMsg: "市場解放：銅・赤ワインの澱・海塩・琥珀" },
-    { rank: 3, roman: "III", title: "蒼炎の蒸留家",     needDex: 26, unlockMsg: "市場解放：硫黄・水銀・真珠母貝" },
-    { rank: 4, roman: "IV",  title: "王宮の星詠み",     needDex: 46, unlockMsg: "市場解放：隕鉄の欠片（天体ルート解禁）" },
-    { rank: 5, roman: "V",   title: "大錬金術師",       needDex: 72, unlockMsg: "全素材の仕入れ品質が底上げされます" },
-    { rank: 6, roman: "VI",  title: "夜の賢者",         needDex: 96, unlockMsg: "奇跡反応・レア亜種の確率に恒久ボーナス" },
+    { rank: 1, roman: "I",   title: "路地裏の見習い", needDex: 0,  unlockMsg: "初期素材4種が市場に並びます" },
+    { rank: 2, roman: "II",  title: "夜霧の調合師",   needDex: 10, unlockMsg: "市場解放：銅・赤ワインの澱・海塩・琥珀" },
+    { rank: 3, roman: "III", title: "蒼炎の蒸留家",   needDex: 26, unlockMsg: "市場解放：硫黄・水銀・真珠母貝" },
+    { rank: 4, roman: "IV",  title: "王宮の星詠み",   needDex: 46, unlockMsg: "市場解放：隕鉄の欠片（天体ルート解禁）" },
+    { rank: 5, roman: "V",   title: "大錬金術師",     needDex: 72, unlockMsg: "全素材の仕入れ品質が底上げされます" },
+    { rank: 6, roman: "VI",  title: "夜の賢者",       needDex: 96, unlockMsg: "奇跡反応・レア亜種の確率に恒久ボーナス" },
   ];
 
-  // 工房改装（アップグレード）
+  // 工房改装
   const UPGRADES = [
     {
       id: "burner", name: "炉の火種", maxLv: 6,
       costs: [0, 260, 720, 1800, 4500, 11000],
       titles: ["蜜蝋の種火", "酒精ランプ", "翠の薬炎", "蒼き燐光炉", "紫紺の星火", "白金の太陽炉"],
-      desc: "高ランク排出率と「黒い煤からの逆転昇格」発生率が上昇",
+      desc: "高ランク排出率と「黒曜殻からの逆転昇格」発生率が上昇",
     },
     {
       id: "coil", name: "蒸留の螺旋管", maxLv: 6,
@@ -68,35 +93,20 @@ window.GAME_DATA = (() => {
     },
   ];
 
-  // 行商人の秘蔵木箱（闇市ガチャ）
+  // 行商人の秘蔵木箱
   const CRATES = [
-    {
-      id: "crate_port", name: "港町の古木箱", price: 180, reqRank: 1, pulls: 3,
-      desc: "解放済みの基礎素材3個。B〜Sの高品質が出やすい。",
-      pool: "base_high", minRankIdx: 3, // C以上多め
-    },
-    {
-      id: "crate_royal", name: "王宮の封印箱", price: 650, reqRank: 2, pulls: 3,
-      desc: "高品質な基礎素材に加え、稀にTier2精製物やレア亜種が入る。",
-      pool: "royal_mix", minRankIdx: 2,
-    },
-    {
-      id: "crate_astral", name: "星詠みの秘匣", price: 1900, reqRank: 3, pulls: 3,
-      desc: "A〜Sランク超高確率。希少なTier2〜3亜種や星素材を狙える。",
-      pool: "astral_mix", minRankIdx: 1,
-    },
+    { id: "crate_port",   name: "港町の古木箱", price: 180,  reqRank: 1, pulls: 3, desc: "解放済みの基礎素材3個。B〜Sの高品質が出やすい。", pool: "base_high", minRankIdx: 3 },
+    { id: "crate_royal",  name: "王宮の封印箱", price: 650,  reqRank: 2, pulls: 3, desc: "高品質な基礎素材に加え、稀にTier2精製物やレア亜種が入る。", pool: "royal_mix", minRankIdx: 2 },
+    { id: "crate_astral", name: "星詠みの秘匣", price: 1900, reqRank: 3, pulls: 3, desc: "A〜Sランク超高確率。希少なTier2〜3亜種や星素材を狙える。", pool: "astral_mix", minRankIdx: 1 },
   ];
 
   // =========================================================
   // 全117アイテム定義
-  // shape: herb, petal, wax, crystal, ingot, bottle, salt, amber,
-  //        powder, orb, vial, gear, mirror, prism, crown, cosmos, stone, egg, ash
   // =========================================================
   const RAW_ITEMS = [
-    // --- Tier 0: 失敗・副産物 (1) ---
     { id:"ash", name:"美しい灰", tier:0, cat:"残滓", price:12, shape:"ash", c1:"#8a90a2", c2:"#3b404d", glow:"#9ea6bc", desc:"昇華に耐えきれず砕け散った銀灰色の微粉。だが火の種と混ぜれば……？" },
 
-    // --- Tier 1: 基礎素材 (12) ---
+    // Tier 1 (12)
     { id:"lavender",    name:"ラベンダーの束", tier:1, cat:"植物", buy:20,  unlock:1, price:14, shape:"herb",    c1:"#b68eff", c2:"#5a3d99", glow:"#b68eff", desc:"月明かりの下で摘まれた香り高い紫の花穂。" },
     { id:"rose",        name:"薔薇の花弁",     tier:1, cat:"植物", buy:25,  unlock:1, price:18, shape:"petal",   c1:"#ff6b8b", c2:"#991f3d", glow:"#ff6b8b", desc:"朝露を弾く深紅のビロードのような花弁。" },
     { id:"beeswax",     name:"蜜蝋",           tier:1, cat:"有機", buy:25,  unlock:1, price:18, shape:"wax",     c1:"#f3cb6c", c2:"#a3741c", glow:"#f3cb6c", desc:"甘い香りを残す黄金色の天然蝋塊。" },
@@ -110,10 +120,9 @@ window.GAME_DATA = (() => {
     { id:"sulfur",      name:"硫黄の塊",       tier:1, cat:"火",   buy:110, unlock:3, price:82, shape:"crystal", c1:"#ffe75c", c2:"#a88613", glow:"#ffe75c", desc:"火山の息吹を宿す鮮やかな黄色の結晶塊。" },
     { id:"mercury",     name:"水銀の小瓶",     tier:1, cat:"金属", buy:130, unlock:3, price:98, shape:"vial",    c1:"#e2ebff", c2:"#6a7994", glow:"#bfd4ff", desc:"常温で液体のまま脈打つ神秘の銀色金属。" },
     { id:"nacre",       name:"真珠母貝",       tier:1, cat:"海",   buy:120, unlock:3, price:90, shape:"prism",   c1:"#f0e6ff", c2:"#7ca3b8", glow:"#d8d0ff", desc:"虹色の真珠層を内側に秘めた深海の貝殻。" },
-
     { id:"meteor_iron", name:"隕鉄の欠片",     tier:1, cat:"星",   buy:260, unlock:4, price:195, shape:"ingot",  c1:"#8da8e8", c2:"#2a3559", glow:"#7ea7ff", desc:"夜空を裂いて落ちた星の鉄。微かな磁力を帯びる。" },
 
-    // --- Tier 2: 一次抽出・精製 (通常26 + 亜種12 = 38) ---
+    // Tier 2 (38)
     { id:"lavender_oil",     name:"ラベンダー精油",     tier:2, cat:"香油", price:62,  shape:"vial",    c1:"#c39eff", c2:"#6340ab", glow:"#c39eff", desc:"水蒸気蒸留で一滴ずつ集めた濃密な紫の精油。" },
     { id:"moon_lavender_oil",name:"月夜の紫油",         tier:2, cat:"香油", price:190, shape:"vial",    c1:"#e2c7ff", c2:"#4d2b99", glow:"#d8a6ff", variant:true, desc:"満月の光だけを閉じ込めたように青白く発光する幻の精油。" },
     { id:"rose_water",       name:"薔薇の蒸留水",       tier:2, cat:"霊水", price:72,  shape:"bottle",  c1:"#ff94ad", c2:"#a83252", glow:"#ff94ad", desc:"宮廷の貴婦人が愛した澄み渡る薄紅の芳香水。" },
@@ -143,7 +152,6 @@ window.GAME_DATA = (() => {
     { id:"amber_resin",      name:"黄金樹液",           tier:2, cat:"樹脂", price:155, shape:"amber",   c1:"#ffcf54", c2:"#a65f0d", glow:"#ffcf54", desc:"琥珀を酒精で再び目覚めさせたとろける光の蜜。" },
     { id:"fossil_amber",     name:"太古の封入琥珀",     tier:2, cat:"樹脂", price:440, shape:"amber",   c1:"#ffaa2b", c2:"#5e2704", glow:"#ffb84d", variant:true, desc:"数千万年前の星屑と羽根を完璧な姿で封じた奇跡の琥珀。" },
     { id:"static_coil",      name:"静電の銅環",         tier:2, cat:"機構", price:165, shape:"gear",    c1:"#ffd070", c2:"#6b4b22", glow:"#78d4ff", desc:"琥珀の摩擦電気を銅線に蓄える初期の魔導装置。" },
-
     { id:"vitriol",          name:"緑礬の結晶",         tier:2, cat:"薬品", price:220, shape:"crystal", c1:"#5effa4", c2:"#167547", glow:"#5effa4", desc:"「地球の内部を訪ねよ」――錬金術の合言葉に刻まれた翠の酸結晶。" },
     { id:"nitre",            name:"焔硝",               tier:2, cat:"火",   price:205, shape:"powder",  c1:"#ffdf73", c2:"#a86319", glow:"#ffca57", desc:"白く鋭い閃光を放つ精製火薬。金属変成の起爆剤。" },
     { id:"phoenix_powder",   name:"不死鳥の火粉",       tier:2, cat:"火",   price:590, shape:"powder",  c1:"#ff8547", c2:"#9e1b1b", glow:"#ff7838", variant:true, desc:"消えても再び熾火が灯る永遠の再生を帯びた火粉。" },
@@ -153,12 +161,11 @@ window.GAME_DATA = (() => {
     { id:"pearl_powder",     name:"真珠の微粉",         tier:2, cat:"海",   price:215, shape:"powder",  c1:"#fff5fa", c2:"#9e8fa8", glow:"#f5e3ff", desc:"月光を砕いたように上品な艶を放つ白粉。" },
     { id:"opal_shard",       name:"蛋白石の欠片",       tier:2, cat:"結晶", price:230, shape:"prism",   c1:"#d4f5ff", c2:"#8a73b8", glow:"#c9e6ff", desc:"見る角度によって青や桃に色を変える遊色鉱石。" },
     { id:"black_opal",       name:"遊色ブラックオパール", tier:2, cat:"結晶", price:640, shape:"prism", c1:"#4f9cff", c2:"#16142e", glow:"#826eff", variant:true, desc:"漆黒の夜空にオーロラを閉じ込めた最上級の蛋白石。" },
-
     { id:"star_steel",       name:"星鋼のインゴット",   tier:2, cat:"星",   price:420, shape:"ingot",   c1:"#9ec2ff", c2:"#2d437a", glow:"#85b4ff", desc:"隕鉄と銅を鍛え上げた、星紋が浮かぶ蒼銀の鋼。" },
     { id:"astral_alloy",     name:"蒼穹合金",           tier:2, cat:"星",   price:1150,shape:"ingot",   c1:"#75e8ff", c2:"#1b2a66", glow:"#75e8ff", variant:true, desc:"重力を忘れたように軽く澄んだ音を鳴らす蒼天の合金。" },
     { id:"star_dust",        name:"星屑の砂",           tier:2, cat:"星",   price:390, shape:"powder",  c1:"#fff0b3", c2:"#6b5da6", glow:"#ffe680", desc:"暗闇でサラサラと銀色に光り続ける星の粉末。" },
 
-    // --- Tier 3: 二次加工・調合・貴金属・裏分岐 (通常18 + 亜種8 + 裏7 = 33) ---
+    // Tier 3 (33)
     { id:"nocturne_perfume", name:"夜想曲の香水",       tier:3, cat:"香水", price:290, shape:"bottle",  c1:"#b88cff", c2:"#2f205e", glow:"#b88cff", desc:"静かな夜を纏うための気品ある紫紺の香水瓶。" },
     { id:"eclipse_perfume",  name:"月蝕の香水",         tier:3, cat:"香水", price:820, shape:"bottle",  c1:"#e09eff", c2:"#1a0c36", glow:"#d885ff", variant:true, desc:"ひと吹きで周囲の音が遠のく、銀月が欠ける瞬間の香り。" },
     { id:"healing_potion",   name:"癒しの霊薬",         tier:3, cat:"霊薬", price:320, shape:"vial",    c1:"#63f2b6", c2:"#146648", glow:"#63f2b6", desc:"傷も疲れも淡く溶かすエメラルド色の澄んだ霊薬。" },
@@ -185,8 +192,6 @@ window.GAME_DATA = (() => {
     { id:"alchemical_gold",  name:"錬成金",             tier:3, cat:"金属", price:540, shape:"ingot",   c1:"#ffd859", c2:"#9c6812", glow:"#ffd859", desc:"卑金属を黄金へ近づけた、温かな光沢の錬金インゴット。" },
     { id:"solar_gold",       name:"太陽の純金",         tier:3, cat:"金属", price:1520,shape:"ingot",   c1:"#fff099", c2:"#c77d0a", glow:"#ffe473", variant:true, desc:"直視できないほど眩い暁光を放つ純粋太陽金。" },
     { id:"silver_mirror",    name:"水銀の魔鏡",         tier:3, cat:"機構", price:580, shape:"mirror",  c1:"#e8f2ff", c2:"#475878", glow:"#c7dfff", desc:"星の位置を正確に映し出す曇りなき水銀鍍金の鏡。" },
-
-    // Tier 3 裏レシピ（レア亜種から生まれる隠しT3: 7種）
     { id:"midnight_essence", name:"真夜中の魔香",       tier:3, cat:"裏香", price:1480,shape:"bottle",  c1:"#9d5cff", c2:"#1a0833", glow:"#b678ff", secret:true, desc:"黒薔薇水と月夜の紫油が出逢い生まれた禁断の夜香。" },
     { id:"vampire_wine",     name:"紅月の聖餐酒",       tier:3, cat:"裏酒", price:1550,shape:"bottle",  c1:"#ff2b55", c2:"#380512", glow:"#ff3b62", secret:true, desc:"不死の伝承が囁かれる、血のように濃密な紅月の酒。" },
     { id:"aurora_chalice",   name:"極光の聖杯",         tier:3, cat:"裏器", price:1620,shape:"prism",   c1:"#8cf5ff", c2:"#5e3ca8", glow:"#9ee8ff", secret:true, desc:"注いだ液体がすべてオーロラ色に輝くヴェネツィアの奇器。" },
@@ -195,7 +200,7 @@ window.GAME_DATA = (() => {
     { id:"time_capsule",     name:"太古の封時石",       tier:3, cat:"裏石", price:2080,shape:"amber",   c1:"#8fa3ff", c2:"#332152", glow:"#a694ff", secret:true, desc:"ブラックオパールと古琥珀が時の流れを止めた異界石。" },
     { id:"reborn_ember",     name:"蘇生の種火",         tier:3, cat:"裏火", price:1180,shape:"orb",     c1:"#ff9447", c2:"#5c1818", glow:"#ff8c38", secret:true, desc:"失敗の灰から不死鳥の火粉が呼び戻した奇跡の熾火。" },
 
-    // --- Tier 4: 大錬成・秘薬・天球核 (通常12 + 亜種5 + 裏8 = 25) ---
+    // Tier 4 (25)
     { id:"pure_gold",           name:"純金（ソル・メタル）", tier:4, cat:"金属", price:1480,shape:"ingot",   c1:"#ffe478", c2:"#ad700c", glow:"#ffd954", desc:"王水による精錬を経た一点の曇りなき完全黄金。" },
     { id:"philosopher_gold",    name:"賢者の黄金",           tier:4, cat:"金属", price:3800,shape:"ingot",   c1:"#fff5b8", c2:"#d48b11", glow:"#ffea85", variant:true, desc:"自らの重みだけで光を放つ、錬金術師垂涎の超越黄金。" },
     { id:"lunar_crystal",       name:"月の結晶（ルナ）",     tier:4, cat:"結晶", price:1720,shape:"crystal", c1:"#d4e8ff", c2:"#475e9e", glow:"#b8daff", desc:"錬成銀と月光真珠が結実した静謐なる銀月の結晶。" },
@@ -205,7 +210,6 @@ window.GAME_DATA = (() => {
     { id:"elixir_of_life",      name:"不老の霊薬",           tier:4, cat:"秘薬", price:2280,shape:"bottle",  c1:"#ff6b8b", c2:"#23785b", glow:"#ff9eb8", desc:"癒しの霊薬と紅の水銀が融合した究極の生命霊薬。" },
     { id:"rebis_gem",           name:"両性結晶（レビス）",   tier:4, cat:"大成", price:4600,shape:"prism",   c1:"#ffe380", c2:"#5874c9", glow:"#f5df98", desc:"太陽と月、金と銀が完全な均衡で結ばれた賢者の石の母体。" },
     { id:"rubedo_flame",        name:"赤化（ルベド）の炉心", tier:4, cat:"火",   price:1950,shape:"orb",     c1:"#ff4d4d", c2:"#750c1f", glow:"#ff4d4d", desc:"大いなる業の最終段階『赤化』を象徴する真紅の熱源。" },
-
     { id:"night_sky_globe",     name:"夜空の硝子球",         tier:4, cat:"天体", price:1320,shape:"orb",     c1:"#5e8eff", c2:"#0c1642", glow:"#6e9cff", desc:"群青の星絵具を内壁に焼き付けた深い夜空の球体。" },
     { id:"celestial_clockwork", name:"天球の精密機構",       tier:4, cat:"機構", price:2450,shape:"gear",    c1:"#c4dbff", c2:"#6b5324", glow:"#ffd978", desc:"星鋼の輪と光学レンズが惑星軌道を再現する天球仕掛け。" },
     { id:"orrery_heart",        name:"惑星儀の心臓",         tier:4, cat:"機構", price:5400,shape:"gear",    c1:"#ffe99c", c2:"#2d4c96", glow:"#9ec8ff", variant:true, desc:"宇宙の法則そのものを模した永遠に狂わぬ天体機関。" },
@@ -213,8 +217,6 @@ window.GAME_DATA = (() => {
     { id:"milky_way_vial",      name:"銀河の滴",             tier:4, cat:"天体", price:5100,shape:"vial",    c1:"#9ceeff", c2:"#4d288c", glow:"#b8a3ff", variant:true, desc:"幾億の星の瞬きをひと匙に凝縮した天の川の雫。" },
     { id:"mini_galaxy",         name:"硝子の中の小銀河",     tier:4, cat:"天体", price:4400,shape:"cosmos",  c1:"#b894ff", c2:"#111a4f", glow:"#a38aff", desc:"夜空の硝子球の中で星雲がゆっくりと自転する極小銀河。" },
     { id:"astral_prism",        name:"星光のプリズム",       tier:4, cat:"機構", price:1580,shape:"prism",   c1:"#e0f5ff", c2:"#6e59b8", glow:"#b8e2ff", desc:"魔鏡と双晶が星々の微弱な光を七色へ解き放つ分光器。" },
-
-    // Tier 4 裏レシピ（幻の隠しアーティファクト: 8種）
     { id:"ether_core",          name:"エーテル共鳴核",       tier:4, cat:"裏核", price:3900,shape:"orb",     c1:"#75f0ff", c2:"#203785", glow:"#75f0ff", secret:true, desc:"蒼穹合金と蓄電瓶が虚空から魔力を汲み上げる永久核。" },
     { id:"nocturne_royal",      name:"至高香水『ノクターン』",tier:4, cat:"裏香", price:4800,shape:"bottle",  c1:"#e5b5ff", c2:"#270d4d", glow:"#e29cff", secret:true, desc:"夜の錬金術師の銘を冠する、王侯貴族が一生に一度求める幻の香水。" },
     { id:"ambrosia",            name:"神々の霊薬アンブロシア",tier:4, cat:"裏薬", price:5100,shape:"bottle",  c1:"#ff94b2", c2:"#751b45", glow:"#ffadbf", secret:true, desc:"黄金の香気と深紅の輝きを併せ持つ神話の不死霊薬。" },
@@ -225,30 +227,22 @@ window.GAME_DATA = (() => {
     { id:"dawn_chalice",        name:"暁光の聖杯",           tier:4, cat:"裏宝", price:5600,shape:"crown",   c1:"#ffe88c", c2:"#286e8a", glow:"#ffe478", secret:true, desc:"太陽の純金と人魚の涙が夜明けの海を象る黄金杯。" },
     { id:"crimson_heart",       name:"紅蓮の錬金心臓",       tier:4, cat:"裏核", price:6400,shape:"stone",   c1:"#ff3355", c2:"#520513", glow:"#ff4766", secret:true, desc:"紅蓮の流体金属と赤化の炉心が鼓動を始めた禁断の人工核。" },
 
-    // --- Tier 5: 2大ゴール (通常2 + 亜種2 = 4) ---
+    // Tier 5 & 6 ゴール (6)
     { id:"philosopher_stone",   name:"賢者の石",             tier:5, cat:"大業", price:14500,shape:"stone",  c1:"#ff385c", c2:"#75081e", glow:"#ff4d6d", goal:true, desc:"『マグヌス・オプス』の完成。太陽と月、生命の霊薬が結晶化した伝説の紅石。" },
     { id:"crimson_philosopher", name:"真紅の完全賢者石",     tier:5, cat:"大業", price:32000,shape:"stone",  c1:"#ff758f", c2:"#990024", glow:"#ffd978", goal:true, variant:true, desc:"一切の翳りなく黄金の脈動を放つ、歴史上誰一人到達しなかった完全なる賢者の石。" },
-
     { id:"celestial_garden",    name:"天球の箱庭",           tier:5, cat:"大業", price:15200,shape:"cosmos", c1:"#85d4ff", c2:"#192166", glow:"#a3d9ff", goal:true, desc:"『ミニチュア・コスモス』。精密な天球機構と極小銀河が調和する、掌の上の宇宙。" },
     { id:"eden_cosmos",         name:"星海の楽園球",         tier:5, cat:"大業", price:34000,shape:"cosmos", c1:"#c4f2ff", c2:"#3b2080", glow:"#ffe699", goal:true, variant:true, desc:"硝子の中で青い星々と極光が永遠の円舞を踊る、奇跡の箱庭宇宙。" },
-
-    // --- Tier 6: 真の最終統合ゴール (通常1 + 究極亜種1 = 2) ---
     { id:"orphic_egg",          name:"星辰の創世球",         tier:6, cat:"創世", price:48000,shape:"egg",    c1:"#ffe89c", c2:"#36227a", glow:"#ffd978", goal:true, desc:"『オルフィック・エッグ』。天球の箱庭の中心で賢者の石が恒星として燃え続ける究極の秘宝。" },
     { id:"nocturne_genesis",    name:"夜の創世記",           tier:6, cat:"創世", price:99999,shape:"egg",    c1:"#fff5cc", c2:"#5e1975", glow:"#ffe88a", goal:true, variant:true, desc:"『ノクターン・ジェネシス』。夜の錬金術師が辿り着いた真理そのもの。新たな夜空がここに生まれる。" },
   ];
 
-  // アイテム辞書化
   const ITEMS = {};
-  RAW_ITEMS.forEach((item) => {
-    ITEMS[item.id] = item;
-  });
+  RAW_ITEMS.forEach((it) => { ITEMS[it.id] = it; });
 
   // =========================================================
-  // 全78レシピ定義（順序不同で照合）
-  // variants: [{ id, chance }] は通常結果から大化けするレア亜種確率
+  // 全78固有レシピ（2〜4個投入時、ペアが含まれていれば優先発動）
   // =========================================================
   const RECIPES = [
-    // --- Tier 1 → Tier 2 (26レシピ) ---
     { a:"lavender",    b:"lavender",    result:"lavender_oil",   variants:[{ id:"moon_lavender_oil", chance:0.13 }], hint:"同じ紫の植物を重ねて蒸留" },
     { a:"rose",        b:"rose",        result:"rose_water",     variants:[{ id:"crimson_dew",       chance:0.13 }], hint:"紅の花弁を重ねて蒸留" },
     { a:"beeswax",     b:"lavender",    result:"sleep_balm",     variants:[], hint:"有機蝋 × 紫の香り植物" },
@@ -257,7 +251,6 @@ window.GAME_DATA = (() => {
     { a:"quartz",      b:"quartz",      result:"glass_bead",     variants:[{ id:"prism_bead",        chance:0.12 }], hint:"透明な鉱物同士を熔融" },
     { a:"quartz",      b:"lavender",    result:"amethyst_shard", variants:[], hint:"鉱物 × 紫の植物" },
     { a:"quartz",      b:"rose",        result:"rose_quartz",    variants:[], hint:"鉱物 × 紅の花弁" },
-
     { a:"wine_lees",   b:"wine_lees",   result:"aqua_vitae",     variants:[{ id:"angel_spirit",      chance:0.13 }], hint:"発酵の澱を重ねて高純度蒸留" },
     { a:"wine_lees",   b:"rose",        result:"rose_tincture",  variants:[{ id:"black_rose_water",  chance:0.14 }], hint:"発酵の澱 × 紅の花弁" },
     { a:"wine_lees",   b:"lavender",    result:"herb_elixir",    variants:[], hint:"発酵の澱 × 紫の植物" },
@@ -269,18 +262,15 @@ window.GAME_DATA = (() => {
     { a:"amber",       b:"beeswax",     result:"amber_varnish",  variants:[], hint:"太古の樹脂 × 有機蝋" },
     { a:"amber",       b:"wine_lees",   result:"amber_resin",    variants:[{ id:"fossil_amber",      chance:0.13 }], hint:"太古の樹脂 × 発酵の澱" },
     { a:"amber",       b:"copper",      result:"static_coil",    variants:[], hint:"静電気の樹脂 × 赤銅" },
-
     { a:"sulfur",      b:"copper",      result:"vitriol",        variants:[], hint:"火山の火素材 × 赤銅" },
     { a:"sulfur",      b:"sea_salt",    result:"nitre",          variants:[{ id:"phoenix_powder",    chance:0.11 }], hint:"火の結晶 × 海の塩" },
     { a:"mercury",     b:"sulfur",      result:"cinnabar",       variants:[{ id:"dragon_cinnabar",   chance:0.12 }], hint:"液体金属 × 火の結晶" },
     { a:"mercury",     b:"copper",      result:"amalgam",        variants:[], hint:"液体金属 × 赤銅" },
     { a:"nacre",       b:"sea_salt",    result:"pearl_powder",   variants:[], hint:"深海の貝 × 海の塩" },
     { a:"nacre",       b:"quartz",      result:"opal_shard",     variants:[{ id:"black_opal",        chance:0.12 }], hint:"深海の貝 × 透明鉱物" },
-
     { a:"meteor_iron", b:"copper",      result:"star_steel",     variants:[{ id:"astral_alloy",      chance:0.11 }], hint:"星の鉄 × 赤銅の鍛造" },
     { a:"meteor_iron", b:"quartz",      result:"star_dust",      variants:[], hint:"星の鉄 × 石英の研磨" },
 
-    // --- Tier 2 → Tier 3 通常 (18レシピ) ---
     { a:"aqua_vitae",    b:"lavender_oil",  result:"nocturne_perfume",  variants:[{ id:"eclipse_perfume", chance:0.12 }], hint:"蒸留酒 × 紫の精油" },
     { a:"rose_tincture", b:"herb_elixir",   result:"healing_potion",    variants:[{ id:"panacea_drop",    chance:0.11 }], hint:"紅の抽出液 × 薬草の酒" },
     { a:"soda_glass",    b:"glass_bead",    result:"glass_sphere",      variants:[{ id:"celestial_dome",  chance:0.12 }], hint:"透明硝子 × 硝子玉" },
@@ -300,7 +290,6 @@ window.GAME_DATA = (() => {
     { a:"refined_copper",b:"vitriol",       result:"alchemical_gold",   variants:[{ id:"solar_gold",      chance:0.11 }], hint:"精錬銅 × 緑礬の結晶" },
     { a:"glass_sphere",  b:"mercury",       result:"silver_mirror",     variants:[], hint:"透明硝子球 × 液体金属" },
 
-    // --- Tier 2 レア亜種＆灰 → Tier 3 裏レシピ (7レシピ) ---
     { a:"black_rose_water", b:"moon_lavender_oil", result:"midnight_essence", variants:[], hint:"【裏】黒薔薇の亜種 × 月夜の精油" },
     { a:"crimson_dew",      b:"angel_spirit",      result:"vampire_wine",     variants:[], hint:"【裏】深紅の朝露 × 天使の蒸留酒" },
     { a:"venetian_glass",   b:"prism_bead",        result:"aurora_chalice",   variants:[], hint:"【裏】最高峰の硝子 × 虹彩の珠" },
@@ -309,21 +298,18 @@ window.GAME_DATA = (() => {
     { a:"black_opal",       b:"fossil_amber",      result:"time_capsule",     variants:[], hint:"【裏】黒蛋白石 × 太古の琥珀" },
     { a:"ash",              b:"phoenix_powder",    result:"reborn_ember",     variants:[], hint:"【裏】昇華の灰 × 再生の火粉" },
 
-    // --- Tier 3 → Tier 4 通常 (11レシピ) ---
     { a:"alchemical_gold",  b:"aqua_regia",     result:"pure_gold",           variants:[{ id:"philosopher_gold", chance:0.10 }], hint:"錬成金 × 王水" },
     { a:"alchemical_silver",b:"lunar_pearl",    result:"lunar_crystal",       variants:[{ id:"selene_teardrop",  chance:0.10 }], hint:"錬成銀 × 月光真珠" },
     { a:"pure_gold",        b:"convex_lens",    result:"solar_crystal",       variants:[{ id:"helios_core",      chance:0.10 }], hint:"完全な純金 × 集光レンズ" },
     { a:"healing_potion",   b:"red_mercury",    result:"elixir_of_life",      variants:[], hint:"癒しの霊薬 × 紅の水銀" },
     { a:"solar_crystal",    b:"lunar_crystal",  result:"rebis_gem",           variants:[], hint:"太陽の結晶 × 月の結晶" },
     { a:"red_mercury",      b:"ritual_taper",   result:"rubedo_flame",        variants:[], hint:"紅の水銀 × 儀式の蝋燭" },
-
     { a:"glass_sphere",     b:"lapis_pigment",  result:"night_sky_globe",     variants:[], hint:"透明な硝子球 × 群青の絵具" },
     { a:"astrolabe_ring",   b:"convex_lens",    result:"celestial_clockwork", variants:[{ id:"orrery_heart",     chance:0.10 }], hint:"星鋼の天球輪 × 光学レンズ" },
     { a:"star_chart",       b:"star_dust",      result:"nebula_essence",      variants:[{ id:"milky_way_vial",   chance:0.10 }], hint:"黄金の星図 × 星屑の砂" },
     { a:"night_sky_globe",  b:"nebula_essence", result:"mini_galaxy",         variants:[], hint:"夜空の硝子球 × 星雲の濃縮瓶" },
     { a:"silver_mirror",    b:"twin_crystal",   result:"astral_prism",        variants:[], hint:"水銀の魔鏡 × 調和の双晶" },
 
-    // --- Tier 3 亜種・裏 → Tier 4 裏アーティファクト (9レシピ) ---
     { a:"ley_capacitor",    b:"astral_alloy",     result:"ether_core",        variants:[], hint:"【裏】蓄電瓶 × 蒼穹合金" },
     { a:"eclipse_perfume",  b:"midnight_essence", result:"nocturne_royal",    variants:[], hint:"【裏】月蝕の香水 × 真夜中の魔香" },
     { a:"panacea_drop",     b:"vampire_wine",     result:"ambrosia",          variants:[], hint:"【裏】万能薬の雫 × 紅月の聖餐酒" },
@@ -334,21 +320,15 @@ window.GAME_DATA = (() => {
     { a:"solar_gold",       b:"mermaid_tear",     result:"dawn_chalice",      variants:[], hint:"【裏】太陽の純金 × 人魚の涙珠" },
     { a:"scarlet_elixir",   b:"rubedo_flame",     result:"crimson_heart",     variants:[], hint:"【裏】紅蓮の流体金属 × 赤化の炉心" },
 
-    // --- Tier 5: 2大ゴール (2レシピ) ---
-    { a:"rebis_gem",        b:"elixir_of_life",      result:"philosopher_stone", variants:[{ id:"crimson_philosopher", chance:0.09 }], hint:"【大業】両性結晶（レビス） × 不老の霊薬" },
-    { a:"mini_galaxy",      b:"celestial_clockwork", result:"celestial_garden",  variants:[{ id:"eden_cosmos",         chance:0.09 }], hint:"【大業】硝子の中の小銀河 × 天球の精密機構" },
-
-    // --- Tier 6: 真の最終統合ゴール (1レシピ) ---
-    { a:"philosopher_stone",b:"celestial_garden",    result:"orphic_egg",        variants:[{ id:"nocturne_genesis",    chance:0.10 }], hint:"【創世】二つの大業をひとつに結ぶ" },
-
-    // --- おまけ救済・派生レシピ (4レシピ：裏素材や上位結晶からのショートカット＆遊び心) ---
-    { a:"crimson_philosopher", b:"eden_cosmos",      result:"nocturne_genesis",  variants:[], hint:"【創世】二つの完全亜種をひとつに" },
-    { a:"philosopher_stone",   b:"eden_cosmos",      result:"orphic_egg",        variants:[{ id:"nocturne_genesis", chance:0.35 }], hint:"【創世】賢者の石 × 星海の楽園球" },
-    { a:"crimson_philosopher", b:"celestial_garden", result:"orphic_egg",        variants:[{ id:"nocturne_genesis", chance:0.35 }], hint:"【創世】完全賢者石 × 天球の箱庭" },
-    { a:"dream_mist",          b:"astral_prism",     result:"nebula_essence",    variants:[{ id:"milky_way_vial",   chance:0.18 }], hint:"夢見の霧 × 星光のプリズム" },
+    { a:"rebis_gem",           b:"elixir_of_life",      result:"philosopher_stone", variants:[{ id:"crimson_philosopher", chance:0.09 }], hint:"【大業】両性結晶（レビス） × 不老の霊薬" },
+    { a:"mini_galaxy",         b:"celestial_clockwork", result:"celestial_garden",  variants:[{ id:"eden_cosmos",         chance:0.09 }], hint:"【大業】硝子の中の小銀河 × 天球の精密機構" },
+    { a:"philosopher_stone",   b:"celestial_garden",    result:"orphic_egg",        variants:[{ id:"nocturne_genesis",    chance:0.10 }], hint:"【創世】二つの大業をひとつに結ぶ" },
+    { a:"crimson_philosopher", b:"eden_cosmos",         result:"nocturne_genesis",  variants:[], hint:"【創世】二つの完全亜種をひとつに" },
+    { a:"philosopher_stone",   b:"eden_cosmos",         result:"orphic_egg",        variants:[{ id:"nocturne_genesis",    chance:0.35 }], hint:"【創世】賢者の石 × 星海の楽園球" },
+    { a:"crimson_philosopher", b:"celestial_garden",    result:"orphic_egg",        variants:[{ id:"nocturne_genesis",    chance:0.35 }], hint:"【創世】完全賢者石 × 天球の箱庭" },
+    { a:"dream_mist",          b:"astral_prism",        result:"nebula_essence",    variants:[{ id:"milky_way_vial",      chance:0.18 }], hint:"夢見の霧 × 星光のプリズム" },
   ];
 
-  // 順不同の高速レシピ検索マップを生成
   const RECIPE_MAP = {};
   const RESULT_TO_RECIPES = {};
   const makeKey = (x, y) => (x < y ? `${x}__${y}` : `${y}__${x}`);
@@ -363,13 +343,421 @@ window.GAME_DATA = (() => {
     });
   });
 
-  // ランク検索ヘルパー
   const RANK_MAP = {};
   RANKS.forEach((r, idx) => { RANK_MAP[r.key] = { ...r, idx }; });
+
+  // =========================================================
+  // 16次元ベクトル演算エンジン（可視8D + 潜在8D）
+  // =========================================================
+  function normalizeBlock(arr, offset, len) {
+    let sumSq = 0;
+    for (let i = 0; i < len; i++) sumSq += arr[offset + i] * arr[offset + i];
+    const norm = Math.sqrt(sumSq);
+    if (norm < 1e-8) return;
+    for (let i = 0; i < len; i++) arr[offset + i] /= norm;
+  }
+
+  function normalize16(v) {
+    const out = v.slice(0, 16);
+    // 可視8軸は非負にクランプ後L2正規化、潜在8軸は符号付きのままL2正規化
+    for (let i = 0; i < 8; i++) out[i] = Math.max(0, out[i]);
+    normalizeBlock(out, 0, 8);
+    normalizeBlock(out, 8, 8);
+    return out;
+  }
+
+  function cosineRange(a, b, offset, len) {
+    let dot = 0, na = 0, nb = 0;
+    for (let i = 0; i < len; i++) {
+      const av = a[offset + i], bv = b[offset + i];
+      dot += av * bv;
+      na += av * av;
+      nb += bv * bv;
+    }
+    if (na < 1e-8 || nb < 1e-8) return 0;
+    return dot / (Math.sqrt(na) * Math.sqrt(nb));
+  }
+
+  function hybridSimilarity(a, b) {
+    const visSim = cosineRange(a, b, 0, 8);   // [0, 1]
+    const latSim = cosineRange(a, b, 8, 8);   // [-1, 1]
+    return 0.56 * visSim + 0.44 * ((latSim + 1) * 0.5);
+  }
+
+  // 2ベクトル間の非線形相互作用（単語ベクトルの組成演算）
+  function computePairInteraction(va, vb, isSame) {
+    const delta = new Array(16).fill(0);
+    if (isSame) {
+      // 同種濃縮：支配的な可視軸を尖鋭化し、潜在軸を「高純度・揮発・光学・調和」へシフト
+      for (let i = 0; i < 8; i++) delta[i] = Math.pow(va[i], 1.5) * 0.45;
+      delta[8]  =  0.42; // 揮発・精製度↑
+      delta[9]  =  0.34; // 光学透過↑
+      delta[15] =  0.38; // 調和度↑
+    } else {
+      // 異種混合の双線形相互作用（属性の組み合わせから新しい潜在特徴が生まれる）
+      delta[8]  = (va[0] * vb[2] + va[2] * vb[0]) * 0.65 - (va[4] * vb[3]) * 0.35; // 植物×水＝揮発芳香
+      delta[9]  = (va[3] * vb[2] + va[3] * vb[6] + vb[3] * va[6]) * 0.72;          // 硝子×海/星＝光学屈折
+      delta[10] = (va[1] * vb[4] + va[4] * vb[1]) * 0.80;                          // 炎×金属＝熱変成
+      delta[11] = (va[4] * vb[3] + va[4] * vb[6] + vb[4] * va[6]) * 0.72;          // 金属×鉱/星＝精密機構
+      delta[12] = (va[0] * vb[7] + va[7] * vb[2]) * 0.65;                          // 植物×生命＝有機流動
+      delta[13] = (va[5] * vb[6] + va[5] * vb[1] + va[5] * vb[7]) * 0.55;          // 神秘×星/炎＝深淵性
+      delta[14] = (va[3] * vb[5] + va[6] * vb[3]) * 0.48;                          // 鉱×神秘/星＝古層・時間
+      delta[15] = 0.24 + (va[7] * vb[6] + va[1] * vb[2]) * 0.50;                   // 対極結合＝調和
+      // 潜在軸同士のハダマール積による微細な高次回転（人為では読めない深層座標）
+      for (let k = 0; k < 8; k++) {
+        const nextK = (k + 3) % 8;
+        delta[8 + k] += (va[8 + k] * vb[8 + nextK] - vb[8 + k] * va[8 + nextK]) * 0.22;
+      }
+    }
+    return delta;
+  }
+
+  // 決定論的ハッシュ（個体固有の微小な潜在座標シグネチャ用）
+  function hashSeed(str) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  // 基礎素材12種＋灰の初期16Dシード（[植物,炎,水海,鉱硝,金属,神秘,星天,生命 | 揮発,光学,熱性,精密,流動,深淵,古層,調和]）
+  const BASE_SEEDS = {
+    ash:         [0.05, 0.45, 0.00, 0.35, 0.15, 0.30, 0.05, 0.00,  -0.4, -0.6,  0.2, -0.5, -0.7,  0.5,  0.4, -0.6],
+    lavender:    [0.92, 0.00, 0.18, 0.00, 0.00, 0.38, 0.12, 0.32,   0.7,  0.1, -0.3, -0.4,  0.8,  0.3, -0.2,  0.2],
+    rose:        [0.85, 0.16, 0.15, 0.00, 0.00, 0.24, 0.05, 0.65,   0.5,  0.1,  0.2, -0.5,  0.7,  0.2, -0.3,  0.3],
+    beeswax:     [0.35, 0.52, 0.00, 0.15, 0.00, 0.14, 0.00, 0.54,  -0.5, -0.2,  0.3,  0.1,  0.3, -0.4,  0.2,  0.4],
+    quartz:      [0.00, 0.05, 0.10, 0.96, 0.12, 0.18, 0.22, 0.00,  -0.6,  0.9, -0.2,  0.7, -0.8, -0.2,  0.5,  0.3],
+    copper:      [0.00, 0.32, 0.00, 0.24, 0.94, 0.08, 0.10, 0.12,  -0.8, -0.5,  0.6,  0.7, -0.7, -0.2,  0.3,  0.1],
+    wine_lees:   [0.42, 0.18, 0.68, 0.00, 0.00, 0.36, 0.00, 0.58,   0.8,  0.2,  0.3, -0.6,  0.9,  0.4,  0.3,  0.2],
+    sea_salt:    [0.00, 0.00, 0.88, 0.62, 0.00, 0.16, 0.10, 0.14,  -0.4,  0.6, -0.6,  0.5, -0.3, -0.5,  0.4,  0.5],
+    amber:       [0.38, 0.42, 0.00, 0.54, 0.00, 0.46, 0.14, 0.42,  -0.3,  0.7,  0.4,  0.2,  0.1,  0.1,  0.9,  0.4],
+    sulfur:      [0.00, 0.96, 0.00, 0.32, 0.18, 0.34, 0.05, 0.10,   0.3, -0.3,  0.95, 0.0, -0.4,  0.5,  0.2, -0.2],
+    mercury:     [0.00, 0.14, 0.58, 0.08, 0.88, 0.62, 0.24, 0.22,   0.4,  0.5,  0.2,  0.4,  0.9,  0.6,  0.1,  0.3],
+    nacre:       [0.00, 0.00, 0.84, 0.44, 0.12, 0.56, 0.36, 0.30,  -0.2,  0.85,-0.5,  0.4,  0.2,  0.2,  0.5,  0.6],
+    meteor_iron: [0.00, 0.22, 0.00, 0.30, 0.78, 0.52, 0.96, 0.08,  -0.5,  0.2,  0.3,  0.8, -0.7,  0.6,  0.8,  0.5],
+  };
+
+  // 全117アイテムの16D埋め込みベクトルを構築（レシピグラフ伝播）
+  const VECTORS = {};
+  Object.keys(BASE_SEEDS).forEach((id) => {
+    VECTORS[id] = normalize16(BASE_SEEDS[id]);
+  });
+
+  // Tier 2→6へ順番に伝播（5パス回して全ノード収束）
+  for (let pass = 0; pass < 6; pass++) {
+    RECIPES.forEach((r) => {
+      const va = VECTORS[r.a];
+      const vb = VECTORS[r.b];
+      if (!va || !vb) return;
+      const isSame = r.a === r.b;
+      const inter = computePairInteraction(va, vb, isSame);
+
+      const assignItemVec = (targetId, isVar) => {
+        const it = ITEMS[targetId];
+        if (!it) return;
+        const vec = new Array(16);
+        const h = hashSeed(targetId);
+        for (let i = 0; i < 16; i++) {
+          vec[i] = va[i] + vb[i] + inter[i];
+        }
+        // 個体特性バイアス（レア亜種・裏アイテム・ゴールは潜在空間でさらに特徴的に分離）
+        if (isVar) {
+          vec[5]  += 0.28; // 神秘↑
+          vec[9]  += 0.35; // 光学↑
+          vec[13] += 0.38; // 深淵↑
+          vec[15] += 0.30; // 調和↑
+        }
+        if (it.secret) {
+          vec[5]  += 0.35;
+          vec[13] += 0.55;
+        }
+        if (it.goal) {
+          vec[6]  += 0.30;
+          vec[7]  += 0.30;
+          vec[15] += 0.75;
+        }
+        // 微小な固有摂動（同じ親から生まれた亜種同士でも独立座標を保つ）
+        for (let k = 0; k < 8; k++) {
+          const bit = (((h >> (k * 3)) & 7) / 7) * 2 - 1;
+          vec[8 + k] += bit * 0.14;
+        }
+        VECTORS[targetId] = normalize16(vec);
+      };
+
+      assignItemVec(r.result, false);
+      (r.variants || []).forEach((v) => assignItemVec(v.id, true));
+    });
+  }
+
+  // 万一未計算ノードがあれば補完
+  RAW_ITEMS.forEach((it) => {
+    if (!VECTORS[it.id]) {
+      VECTORS[it.id] = normalize16([0.2, 0.2, 0.2, 0.2, 0.2, 0.4, 0.2, 0.2, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.3]);
+    }
+  });
+
+  // =========================================================
+  // 2〜4素材投入時の合成ベクトル解析＆ハイブリッド推論
+  // =========================================================
+  function combineSpecimenVectors(specimens) {
+    const acc = new Array(16).fill(0);
+    // 重み付き和（高Tier・高ランクほど支配力が強い）
+    specimens.forEach((sp) => {
+      const it = ITEMS[sp.itemId];
+      const v = VECTORS[sp.itemId];
+      const w = 1 + (it.tier || 1) * 0.22 + (RANK_MAP[sp.rank].score - 3) * 0.08;
+      for (let i = 0; i < 16; i++) acc[i] += v[i] * w;
+    });
+
+    // 全ペア相互作用（2個で1ペア、3個で3ペア、4個で6ペア）
+    const pairCount = (specimens.length * (specimens.length - 1)) / 2;
+    const pairScale = 1 / Math.max(1, Math.sqrt(pairCount));
+    let samePairs = 0;
+
+    for (let i = 0; i < specimens.length; i++) {
+      for (let j = i + 1; j < specimens.length; j++) {
+        const isSame = specimens[i].itemId === specimens[j].itemId;
+        if (isSame) samePairs++;
+        const inter = computePairInteraction(VECTORS[specimens[i].itemId], VECTORS[specimens[j].itemId], isSame);
+        for (let k = 0; k < 16; k++) acc[k] += inter[k] * pairScale;
+      }
+    }
+
+    // 3〜4個重複時の濃縮ボーナス
+    if (samePairs >= 2) {
+      for (let i = 0; i < 8; i++) acc[i] = Math.pow(Math.max(0, acc[i]), 1.25);
+      acc[8]  += 0.35;
+      acc[9]  += 0.35;
+      acc[15] += 0.45;
+    }
+
+    return {
+      vec: normalize16(acc),
+      concentrationRatio: pairCount > 0 ? samePairs / pairCount : 0,
+    };
+  }
+
+  function analyzeInputs(specimens) {
+    if (!specimens || specimens.length < 2) return null;
+
+    const { vec: combinedVec, concentrationRatio } = combineSpecimenVectors(specimens);
+    const tiers = specimens.map((sp) => ITEMS[sp.itemId].tier);
+    const maxTier = Math.max(...tiers);
+    const avgTier = tiers.reduce((a, b) => a + b, 0) / tiers.length;
+    const countBonus = (specimens.length - 2) * 0.44; // 3個:+0.44, 4個:+0.88
+    const targetTier = Math.min(maxTier >= 4 ? 5.2 : 4.2, avgTier + 0.72 + countBonus);
+
+    // 1. 投入ペアの中に固有レシピが含まれているかチェック
+    const matchedPairs = [];
+    for (let i = 0; i < specimens.length; i++) {
+      for (let j = i + 1; j < specimens.length; j++) {
+        const rec = RECIPE_MAP[makeKey(specimens[i].itemId, specimens[j].itemId)];
+        if (rec) {
+          const outIt = ITEMS[rec.result];
+          const sim = hybridSimilarity(combinedVec, VECTORS[rec.result]);
+          matchedPairs.push({ rec, idxA: i, idxB: j, outTier: outIt.tier, isGoal: !!outIt.goal, isSecret: !!outIt.secret, sim });
+        }
+      }
+    }
+
+    let bestMatch = null;
+    if (matchedPairs.length > 0) {
+      // ゴール＞裏レシピ＞高Tier＞全体ベクトル類似度 の優先順で選定
+      matchedPairs.sort((p, q) =>
+        (q.isGoal - p.isGoal) ||
+        (q.isSecret - p.isSecret) ||
+        (q.outTier - p.outTier) ||
+        (q.sim - p.sim)
+      );
+      bestMatch = matchedPairs[0];
+    }
+
+    // 余った3・4枠目の触媒解析
+    let catalysts = [];
+    let catalystAffinity = 0;
+    if (bestMatch) {
+      catalysts = specimens.filter((_, idx) => idx !== bestMatch.idxA && idx !== bestMatch.idxB);
+      if (catalysts.length > 0) {
+        const targetVec = VECTORS[bestMatch.rec.result];
+        const sumAff = catalysts.reduce((s, c) => s + hybridSimilarity(VECTORS[c.itemId], targetVec), 0);
+        catalystAffinity = sumAff / catalysts.length;
+      }
+    }
+
+    // 2. 深層ベクトル近傍候補（固有レシピが無い場合、必ずここからソフトマックス選出）
+    const inputIdSet = new Set(specimens.map((s) => s.itemId));
+    const hasSpecialInput = specimens.some((s) => ITEMS[s.itemId].variant || ITEMS[s.itemId].secret);
+    const maxAllowedTier = maxTier >= 4 ? (specimens.length >= 3 ? 5 : 4) : Math.min(4, maxTier + (specimens.length >= 3 ? 2 : 1));
+
+    const scored = [];
+    RAW_ITEMS.forEach((it) => {
+      if (it.tier < 2 || it.id === "ash") return;
+      if (it.tier > maxAllowedTier) return;
+      if (it.goal && !(maxTier >= 4 && specimens.length >= 3)) return;
+      if (inputIdSet.has(it.id) && !it.variant) return;
+
+      const sim = hybridSimilarity(combinedVec, VECTORS[it.id]);
+      const tierPenalty = -0.26 * Math.abs(it.tier - targetTier);
+      const secretAdj = it.secret ? (hasSpecialInput || combinedVec[13] > 0.36 ? 0.04 : -0.22) : 0;
+      const varAdj = it.variant ? (-0.12 + concentrationRatio * 0.14) : 0;
+      const score = sim + tierPenalty + secretAdj + varAdj;
+      scored.push({ item: it, sim, score });
+    });
+
+    scored.sort((a, b) => b.score - a.score);
+    const topK = scored.slice(0, 4);
+    const temp = 0.085;
+    const maxS = topK.length ? topK[0].score : 0;
+    const exps = topK.map((x) => Math.exp((x.score - maxS) / temp));
+    const expSum = exps.reduce((a, b) => a + b, 0) || 1;
+    const previewCandidates = topK.map((x, idx) => ({
+      itemId: x.item.id,
+      sim: x.sim,
+      prob: exps[idx] / expSum,
+    }));
+
+    // 3. UI表示用の可視属性上位3つ＆潜在空間の詩的リーディング
+    const topVisible = VISIBLE_AXES
+      .map((ax) => ({ ...ax, val: combinedVec[ax.idx] }))
+      .filter((ax) => ax.val > 0.16)
+      .sort((a, b) => b.val - a.val)
+      .slice(0, 3);
+
+    let domLatIdx = 0, domLatAbs = 0;
+    for (let k = 0; k < 8; k++) {
+      if (Math.abs(combinedVec[8 + k]) > domLatAbs) {
+        domLatAbs = Math.abs(combinedVec[8 + k]);
+        domLatIdx = k;
+      }
+    }
+    const latentSign = combinedVec[8 + domLatIdx] >= 0 ? 1 : 0;
+    const latentLabel = LATENT_SIGNATURES[domLatIdx][latentSign];
+
+    return {
+      matchedRecipe: bestMatch ? bestMatch.rec : null,
+      catalysts,
+      catalystAffinity,
+      combinedVec,
+      concentrationRatio,
+      targetTier,
+      previewCandidates,
+      topVisible,
+      latentLabel,
+    };
+  }
+
+  function resolveSynthesis(specimens, upgrades, atelierRank) {
+    const analysis = analyzeInputs(specimens);
+    const coilLv = upgrades.coil || 0;
+    const burnerLv = upgrades.burner || 0;
+    const catCount = analysis.catalysts.length;
+
+    let itemId;
+    let isVariant = false;
+    let mode = "recipe"; // recipe | catalyst | vector
+    let similarity = 1.0;
+
+    if (analysis.matchedRecipe) {
+      const rec = analysis.matchedRecipe;
+      itemId = rec.result;
+      mode = catCount > 0 ? "catalyst" : "recipe";
+      similarity = catCount > 0 ? analysis.catalystAffinity : 1.0;
+
+      // 触媒の相性と数でレア亜種発生率が跳ね上がる
+      if (rec.variants && rec.variants.length > 0) {
+        const catVarBonus = catCount * (0.045 + analysis.catalystAffinity * 0.07);
+        const bonus = coilLv * 0.032 + (atelierRank >= 6 ? 0.04 : 0) + catVarBonus;
+        for (const v of rec.variants) {
+          if (Math.random() < Math.min(0.75, v.chance + bonus)) {
+            itemId = v.id;
+            isVariant = true;
+            break;
+          }
+        }
+      }
+    } else {
+      // 16D 深層ベクトルソフトマックス抽選（必ず何かが生まれる）
+      mode = "vector";
+      const cands = analysis.previewCandidates;
+      let r = Math.random();
+      let picked = cands[0];
+      for (const c of cands) {
+        r -= c.prob;
+        if (r <= 0) { picked = c; break; }
+      }
+      itemId = picked ? picked.itemId : "glass_bead";
+      similarity = picked ? picked.sim : 0.7;
+      isVariant = Boolean(ITEMS[itemId].variant);
+
+      // 選出された通常品に亜種が存在すれば、低確率でさらに昇格
+      if (!isVariant) {
+        const recs = RESULT_TO_RECIPES[itemId] || [];
+        const baseRec = recs.find((x) => !x.isVariantDrop && x.variants && x.variants.length > 0);
+        if (baseRec) {
+          const boost = coilLv * 0.028 + analysis.concentrationRatio * 0.1 + (specimens.length - 2) * 0.04;
+          if (Math.random() < Math.min(0.65, baseRec.variants[0].chance + boost)) {
+            itemId = baseRec.variants[0].id;
+            isVariant = true;
+          }
+        }
+      }
+    }
+
+    // 品質（S〜E）遺伝＋触媒ブースト＋下剋上
+    const avgScore = specimens.reduce((s, sp) => s + RANK_MAP[sp.rank].score, 0) / specimens.length;
+    const extraCountBoost = (specimens.length - 2) * 0.34;
+    const catQualityBoost = catCount > 0 ? (analysis.catalystAffinity * 0.65 * catCount) : 0;
+    const miracleChance = 0.045 + burnerLv * 0.022 + (atelierRank >= 6 ? 0.03 : 0) + catCount * 0.025;
+
+    let isMiracle = false;
+    let score = avgScore + (Math.random() * 2.1 - 0.8) + burnerLv * 0.22 + extraCountBoost + catQualityBoost;
+    if (Math.random() < miracleChance) {
+      isMiracle = true;
+      score = Math.max(score + 2, 6);
+    }
+
+    const finalScore = Math.max(1, Math.min(6, Math.round(score)));
+    const rankKey = (RANKS.find((r) => r.score === finalScore) || RANK_MAP.C).key;
+
+    // 変異タグ抽選（触媒の投入＆不協和カオスでも変異が起きやすい）
+    let mutation = null;
+    const chaosBonus = (mode === "catalyst" && analysis.catalystAffinity < 0.55) ? 0.10 : 0;
+    const mutChance =
+      0.06 +
+      coilLv * 0.04 +
+      (rankKey === "S" ? 0.15 : rankKey === "A" ? 0.07 : 0) +
+      (isVariant ? 0.12 : 0) +
+      (specimens.length - 2) * 0.06 +
+      chaosBonus;
+
+    if (Math.random() < Math.min(0.82, mutChance)) {
+      const keys = Object.keys(MUTATIONS);
+      mutation = keys[Math.floor(Math.random() * keys.length)];
+    }
+
+    const item = ITEMS[itemId];
+    const isReversal = (isMiracle || rankKey === "S" || item.goal || (isVariant && Math.random() < 0.52)) && Math.random() < 0.72;
+
+    return {
+      itemId,
+      rankKey,
+      mutation,
+      isVariant,
+      isMiracle,
+      isReversal,
+      mode,
+      similarity,
+      catalystCount: catCount,
+      analysis,
+    };
+  }
 
   return {
     RANKS,
     RANK_MAP,
+    VISIBLE_AXES,
     MUTATIONS,
     ATELIER_RANKS,
     UPGRADES,
@@ -379,6 +767,9 @@ window.GAME_DATA = (() => {
     RECIPES,
     RECIPE_MAP,
     RESULT_TO_RECIPES,
+    VECTORS,
     makeKey,
+    analyzeInputs,
+    resolveSynthesis,
   };
 })();
