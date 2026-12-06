@@ -1,113 +1,412 @@
 /* =========================================================
-   夜の錬金術師 — NOCTURNAL ALCHEMIST v2.0
-   Hybrid Graphics Engine:
-     - Three.js WebGL PBR Gem & Astrolabe 3D Stage (Drag-to-Rotate)
-     - Reusable 3D Detail Modal Viewer (Single WebGL Context)
-     - High-DPI Faceted 2D Canvas Thumbnail Renderer (Cached)
+   夜の錬金術師 — NOCTURNAL ALCHEMIST v3.0
+   High-Jewelry WebGL Engine:
+     - RoomEnvironment Studio Reflections + UnrealBloomPass
+     - True Mathematical Gem Cuts (Brilliant / Emerald / Cluster / Cut-Crystal / Orrery)
+     - Clean Cinematic Transmutation (Spiral Orbs, Camera Dolly, Tap Shockwave)
+     - Refined Editorial 2D Emblem & Facet Thumbnail Renderer
    ========================================================= */
 
-import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js";
+import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 
 const D = window.GAME_DATA;
 
 // =========================================================
-// 1. 共通：プロシージャル環境マップ＆3D標本ビルダー
+// 1. プロシージャルテクスチャ（発光スプライト＆繊細な黄金星図）
 // =========================================================
-function buildEnvironmentTexture(renderer) {
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0x090e1f);
-
-  // 宝石のファセットに美しい反射を作る発光パネル群
-  const panels = [
-    { pos: [6, 7, 5],   scale: [5, 5, 0.2], color: 0xfff4d6 },
-    { pos: [-7, 4, 4],  scale: [4, 6, 0.2], color: 0x8cc8ff },
-    { pos: [0, -6, 4],  scale: [8, 4, 0.2], color: 0xb97dff },
-    { pos: [0, 6, -7],  scale: [7, 5, 0.2], color: 0xffd275 },
-    { pos: [-5, -3, -5],scale: [5, 5, 0.2], color: 0x45d6ff },
-  ];
-  const boxGeo = new THREE.BoxGeometry(1, 1, 1);
-  panels.forEach((p) => {
-    const m = new THREE.Mesh(boxGeo, new THREE.MeshBasicMaterial({ color: p.color }));
-    m.position.set(...p.pos);
-    m.scale.set(...p.scale);
-    m.lookAt(0, 0, 0);
-    envScene.add(m);
-  });
-
-  const tex = pmrem.fromScene(envScene, 0.035).texture;
-  pmrem.dispose();
-  boxGeo.dispose();
-  return tex;
+let sharedGlowTex = null;
+function getGlowTexture() {
+  if (sharedGlowTex) return sharedGlowTex;
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext("2d");
+  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0.0, "rgba(255,255,255,1)");
+  g.addColorStop(0.2, "rgba(255,250,235,0.85)");
+  g.addColorStop(0.5, "rgba(255,230,175,0.22)");
+  g.addColorStop(1.0, "rgba(0,0,0,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  sharedGlowTex = new THREE.CanvasTexture(c);
+  return sharedGlowTex;
 }
 
-function makeGemMaterial(item, opts = {}) {
-  const { unknown = false, mutation = null, metallic = false, glass = false } = opts;
-  const c1 = new THREE.Color(unknown ? "#1f263a" : item.c1);
-  const c2 = new THREE.Color(unknown ? "#0b0f1c" : item.c2);
-  const glow = new THREE.Color(unknown ? "#121728" : (item.glow || item.c1));
+let sharedSigilTex = null;
+function getAstrolabeSigilTexture() {
+  if (sharedSigilTex) return sharedSigilTex;
+  const size = 1024;
+  const c = document.createElement("canvas");
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext("2d");
+  const cx = size / 2;
+  const cy = size / 2;
+
+  ctx.strokeStyle = "rgba(232, 202, 126, 0.72)";
+  ctx.fillStyle = "rgba(247, 230, 178, 0.85)";
+
+  // 多重の極細同心円
+  [460, 444, 378, 366, 260, 160].forEach((r, idx) => {
+    ctx.beginPath();
+    ctx.lineWidth = idx === 0 || idx === 2 ? 1.8 : 0.9;
+    if (idx === 1 || idx === 4) ctx.setLineDash([4, 8]);
+    else ctx.setLineDash([]);
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+  ctx.setLineDash([]);
+
+  // 72分割の精密な星図目盛り
+  for (let i = 0; i < 72; i++) {
+    const a = (i / 72) * Math.PI * 2;
+    const isMajor = i % 6 === 0;
+    const r0 = isMajor ? 430 : 444;
+    const r1 = 460;
+    ctx.beginPath();
+    ctx.lineWidth = isMajor ? 1.6 : 0.8;
+    ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+    ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+    ctx.stroke();
+    if (isMajor) {
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(a) * 412, cy + Math.sin(a) * 412, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 内接する十二芒星（2つの六角形＋十字軸）
+  for (let rot = 0; rot < 2; rot++) {
+    ctx.beginPath();
+    ctx.lineWidth = 1.0;
+    ctx.strokeStyle = "rgba(214, 182, 105, 0.34)";
+    for (let i = 0; i <= 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + (rot * Math.PI) / 6;
+      const x = cx + Math.cos(a) * 366;
+      const y = cy + Math.sin(a) * 366;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  // 繊細な方位線
+  ctx.strokeStyle = "rgba(214, 182, 105, 0.22)";
+  ctx.lineWidth = 0.9;
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * 160, cy + Math.sin(a) * 160);
+    ctx.lineTo(cx + Math.cos(a) * 444, cy + Math.sin(a) * 444);
+    ctx.moveTo(cx - Math.cos(a) * 160, cy - Math.sin(a) * 160);
+    ctx.lineTo(cx - Math.cos(a) * 444, cy - Math.sin(a) * 444);
+    ctx.stroke();
+  }
+
+  sharedSigilTex = new THREE.CanvasTexture(c);
+  sharedSigilTex.anisotropy = 4;
+  return sharedSigilTex;
+}
+
+// =========================================================
+// 2. 精密ジオメトリ生成（本物の宝石カット＆天然群晶）
+// =========================================================
+
+// 本物のラウンドブリリアントカット（16角ガードル・8スター・8カイト・8パビリオン）
+function createBrilliantCutGeometry(radius = 1.0, crownH = 0.34, pavilionH = 0.88) {
+  const N = 8;
+  const tableR = radius * 0.56;
+  const starR = radius * 0.78;
+  const starY = crownH * 0.48;
+  const girdleTopY = 0.03;
+  const girdleBotY = -0.03;
+
+  const verts = [];
+  const pushTri = (a, b, c) => {
+    verts.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+  };
+
+  const ringPt = (r, y, angle) => [Math.cos(angle) * r, y, Math.sin(angle) * r];
+  const centerTop = [0, crownH, 0];
+  const culet = [0, -pavilionH, 0];
+
+  for (let i = 0; i < N; i++) {
+    const a0 = (i / N) * Math.PI * 2;
+    const a1 = ((i + 1) / N) * Math.PI * 2;
+    const aMid = (a0 + a1) * 0.5;
+    const aQ1 = a0 + (a1 - a0) * 0.25;
+    const aQ3 = a0 + (a1 - a0) * 0.75;
+
+    const t0 = ringPt(tableR, crownH, a0);
+    const t1 = ringPt(tableR, crownH, a1);
+    const st = ringPt(starR, starY, aMid);
+
+    const gt0 = ringPt(radius, girdleTopY, a0);
+    const gtQ1 = ringPt(radius, girdleTopY, aQ1);
+    const gtMid = ringPt(radius, girdleTopY, aMid);
+    const gtQ3 = ringPt(radius, girdleTopY, aQ3);
+    const gt1 = ringPt(radius, girdleTopY, a1);
+
+    const gb0 = ringPt(radius, girdleBotY, a0);
+    const gbMid = ringPt(radius, girdleBotY, aMid);
+    const gb1 = ringPt(radius, girdleBotY, a1);
+
+    // テーブル面（上面）
+    pushTri(centerTop, t1, t0);
+    // スターファセット
+    pushTri(t0, t1, st);
+    // ベゼル（カイト）ファセット左右
+    pushTri(t0, st, gt0);
+    pushTri(st, t1, gt1);
+    // アッパーガードルファセット
+    pushTri(st, gtQ1, gt0);
+    pushTri(st, gtMid, gtQ1);
+    pushTri(st, gtQ3, gtMid);
+    pushTri(st, gt1, gtQ3);
+
+    // ガードル側面帯
+    pushTri(gt0, gtMid, gb0);
+    pushTri(gtMid, gbMid, gb0);
+    pushTri(gtMid, gt1, gbMid);
+    pushTri(gt1, gb1, gbMid);
+
+    // パビリオン（下部16面カット）
+    const pMid = ringPt(radius * 0.42, -pavilionH * 0.58, aMid);
+    pushTri(gb0, gbMid, pMid);
+    pushTri(gbMid, gb1, pMid);
+    pushTri(gb0, pMid, culet);
+    pushTri(pMid, gb1, culet);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// エメラルド（オクタゴナル・ステップ）カット宝石
+function createEmeraldCutGeometry(w = 0.78, h = 1.12, d = 0.62) {
+  const layers = [
+    { y: 0.34,  s: 0.62 }, // テーブル
+    { y: 0.22,  s: 0.80 }, // クラウン段1
+    { y: 0.08,  s: 0.96 }, // クラウン段2
+    { y: 0.02,  s: 1.00 }, // ガードル上
+    { y: -0.04, s: 1.00 }, // ガードル下
+    { y: -0.34, s: 0.74 }, // パビリオン段1
+    { y: -0.64, s: 0.42 }, // パビリオン段2
+    { y: -0.84, s: 0.14 }, // キューレットキール
+  ];
+
+  const chamfer = 0.26;
+  const octagonAt = (y, s) => {
+    const hw = (w * s) / 2;
+    const hd = (d * s) / 2;
+    const cw = hw * chamfer;
+    const cd = hd * chamfer;
+    return [
+      [ hw - cw, y,  hd],
+      [ hw,      y,  hd - cd],
+      [ hw,      y, -hd + cd],
+      [ hw - cw, y, -hd],
+      [-hw + cw, y, -hd],
+      [-hw,      y, -hd + cd],
+      [-hw,      y,  hd - cd],
+      [-hw + cw, y,  hd],
+    ];
+  };
+
+  const verts = [];
+  const pushTri = (a, b, c) => verts.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+
+  const rings = layers.map((l) => octagonAt(l.y * (h / 1.0), l.s));
+  const topC = [0, layers[0].y * h, 0];
+  const botC = [0, layers[layers.length - 1].y * h, 0];
+
+  for (let i = 0; i < 8; i++) {
+    const ni = (i + 1) % 8;
+    pushTri(topC, rings[0][i], rings[0][ni]);
+    for (let L = 0; L < rings.length - 1; L++) {
+      const a = rings[L][i], b = rings[L][ni];
+      const c = rings[L + 1][ni], dPt = rings[L + 1][i];
+      pushTri(a, dPt, c);
+      pushTri(a, c, b);
+    }
+    pushTri(botC, rings[rings.length - 1][ni], rings[rings.length - 1][i]);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// 天然六角柱水晶（先端6面ターミネーション付き単結晶）
+function createHexCrystalSpireGeometry(radius = 0.24, shaftH = 1.0, tipH = 0.42) {
+  const verts = [];
+  const pushTri = (a, b, c) => verts.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+  const bot = [], top = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const asym = i % 2 === 0 ? 1.0 : 0.92; // 天然結晶らしいわずかな非対称性
+    bot.push([Math.cos(a) * radius * 1.06 * asym, 0, Math.sin(a) * radius * 1.06 * asym]);
+    top.push([Math.cos(a) * radius * 0.94 * asym, shaftH, Math.sin(a) * radius * 0.94 * asym]);
+  }
+  const apex = [0, shaftH + tipH, 0];
+  const baseC = [0, 0, 0];
+
+  for (let i = 0; i < 6; i++) {
+    const ni = (i + 1) % 6;
+    pushTri(bot[i], top[ni], top[i]);
+    pushTri(bot[i], bot[ni], top[ni]);
+    pushTri(top[i], top[ni], apex);
+    pushTri(baseC, bot[ni], bot[i]);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// =========================================================
+// 3. マテリアル＆精密3D標本ビルダー
+// =========================================================
+function makeJewelryMaterial(item, opts = {}) {
+  const { unknown = false, mutation = null, mode = "gem" } = opts;
+  const c1 = new THREE.Color(unknown ? "#1b2134" : item.c1);
+  const c2 = new THREE.Color(unknown ? "#0a0d18" : item.c2);
+  const glow = new THREE.Color(unknown ? "#0d1120" : (item.glow || item.c1));
 
   if (unknown) {
     return new THREE.MeshStandardMaterial({
-      color: c1,
-      roughness: 0.65,
-      metalness: 0.2,
+      color: 0x1c2236,
+      roughness: 0.48,
+      metalness: 0.35,
       flatShading: true,
     });
   }
 
-  if (metallic) {
+  if (mode === "metal") {
     return new THREE.MeshPhysicalMaterial({
       color: c1,
       emissive: c2,
-      emissiveIntensity: 0.28,
-      metalness: 0.92,
-      roughness: 0.16,
+      emissiveIntensity: 0.24,
+      metalness: 0.96,
+      roughness: 0.12,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.1,
-      iridescence: mutation === "aurora" ? 1.0 : 0.35,
+      clearcoatRoughness: 0.08,
+      iridescence: mutation === "aurora" ? 1.0 : 0.25,
       iridescenceIOR: 1.6,
       flatShading: true,
     });
   }
 
-  if (glass) {
+  if (mode === "glass") {
     return new THREE.MeshPhysicalMaterial({
-      color: c1,
+      color: new THREE.Color(0xeef6ff).lerp(c1, 0.28),
       emissive: glow,
-      emissiveIntensity: 0.18,
-      roughness: 0.06,
-      metalness: 0.02,
-      transmission: 0.88,
-      thickness: 1.6,
-      ior: 1.56,
+      emissiveIntensity: 0.14,
+      roughness: 0.04,
+      metalness: 0.0,
+      transmission: 0.92,
+      thickness: 1.8,
+      ior: 1.54,
+      attenuationColor: c1,
+      attenuationDistance: 2.2,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.05,
-      iridescence: mutation === "aurora" ? 1.0 : 0.45,
-      iridescenceIOR: 1.45,
+      clearcoatRoughness: 0.03,
+      iridescence: mutation === "aurora" ? 1.0 : 0.42,
       transparent: true,
-      opacity: 0.95,
+      opacity: 0.96,
     });
   }
 
-  // 宝石・結晶マテリアル（屈折＋ファセット反射＋クリアコート）
+  // ハイジュエリー宝石（強屈折・内部減衰カラー・虹彩ファイア・クリアコート）
   return new THREE.MeshPhysicalMaterial({
     color: c1,
     emissive: c2,
-    emissiveIntensity: 0.42,
-    roughness: 0.08,
-    metalness: 0.08,
-    transmission: 0.72,
-    thickness: 2.0,
-    ior: 2.15,
+    emissiveIntensity: 0.38,
+    roughness: 0.04,
+    metalness: 0.04,
+    transmission: 0.78,
+    thickness: 2.4,
+    ior: 2.38, // ダイヤモンド級の屈折率
+    attenuationColor: c1,
+    attenuationDistance: 1.35,
+    specularIntensity: 1.0,
+    specularColor: new THREE.Color(0xffffff),
     clearcoat: 1.0,
-    clearcoatRoughness: 0.04,
-    iridescence: mutation === "aurora" ? 1.0 : 0.62,
-    iridescenceIOR: 1.75,
+    clearcoatRoughness: 0.02,
+    iridescence: mutation === "aurora" ? 1.0 : 0.68,
+    iridescenceIOR: 1.85,
     flatShading: true,
     transparent: true,
-    opacity: 0.96,
+    opacity: 0.98,
   });
+}
+
+function addFacetHighlightEdges(parent, geometry, colorHex, opacity = 0.26) {
+  const edges = new THREE.EdgesGeometry(geometry, 14);
+  const line = new THREE.LineSegments(
+    edges,
+    new THREE.LineBasicMaterial({
+      color: colorHex,
+      transparent: true,
+      opacity,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  parent.add(line);
+}
+
+function addInternalSparkles(parent, colorHex, count = 24, radius = 0.55) {
+  const pos = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const r = Math.cbrt(Math.random()) * radius;
+    const th = Math.random() * Math.PI * 2;
+    const ph = Math.acos(2 * Math.random() - 1);
+    pos[i * 3] = r * Math.sin(ph) * Math.cos(th);
+    pos[i * 3 + 1] = r * Math.cos(ph);
+    pos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  const pts = new THREE.Points(
+    geo,
+    new THREE.PointsMaterial({
+      color: colorHex,
+      map: getGlowTexture(),
+      size: 0.14,
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  pts.userData.spin = 0.55;
+  parent.add(pts);
+}
+
+function addCoreSprite(parent, colorHex, scale = 1.25, opacity = 0.55) {
+  const spr = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: getGlowTexture(),
+      color: colorHex,
+      transparent: true,
+      opacity,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  spr.scale.set(scale, scale, 1);
+  parent.add(spr);
+  return spr;
 }
 
 function buildSpecimenMesh3D(itemId, opts = {}) {
@@ -121,280 +420,378 @@ function buildSpecimenMesh3D(itemId, opts = {}) {
   const c2 = new THREE.Color(unknown ? "#0d111e" : item.c2);
 
   const goldMat = new THREE.MeshStandardMaterial({
-    color: unknown ? 0x3b4259 : 0xf0cf73,
-    metalness: 0.92,
-    roughness: 0.22,
-    emissive: unknown ? 0x000000 : 0x453008,
-    emissiveIntensity: 0.4,
+    color: unknown ? 0x384056 : 0xe8c772,
+    metalness: 0.95,
+    roughness: 0.18,
+    emissive: unknown ? 0x000000 : 0x3b2806,
+    emissiveIntensity: 0.35,
   });
-
-  const coreMat = new THREE.MeshBasicMaterial({
-    color: unknown ? 0x20273b : glowCol,
-    transparent: true,
-    opacity: unknown ? 0.25 : 0.88,
-  });
-
-  const addInnerCore = (radius = 0.34) => {
-    if (unknown) return;
-    const core = new THREE.Mesh(new THREE.OctahedronGeometry(radius, 0), coreMat);
-    core.userData.spin = 1.6;
-    group.add(core);
-  };
 
   const s = item.shape;
+
+  // --- 主役1：天然クラスター群晶（ジオード超えの鉱物標本） ---
   if (s === "crystal") {
-    const gemMat = makeGemMaterial(item, { unknown, mutation });
-    // メイン六角柱結晶（上下尖頭）
-    const pts = [
-      new THREE.Vector2(0.001, -1.05),
-      new THREE.Vector2(0.46, -0.58),
-      new THREE.Vector2(0.52, 0.42),
-      new THREE.Vector2(0.001, 1.15),
+    const gemMat = makeJewelryMaterial(item, { unknown, mutation, mode: "gem" });
+    // 暗い玄武岩の母岩台座
+    const rockGeo = new THREE.DodecahedronGeometry(0.68, 1);
+    const rockPos = rockGeo.attributes.position;
+    for (let i = 0; i < rockPos.count; i++) {
+      const y = rockPos.getY(i);
+      const n = 0.86 + Math.sin(rockPos.getX(i) * 5.2 + rockPos.getZ(i) * 4.1) * 0.14;
+      rockPos.setXYZ(i, rockPos.getX(i) * n * 1.15, (y < 0 ? y * 0.42 : y * 0.55) - 0.58, rockPos.getZ(i) * n * 1.15);
+    }
+    rockGeo.computeVertexNormals();
+    const rock = new THREE.Mesh(
+      rockGeo,
+      new THREE.MeshStandardMaterial({ color: 0x141722, roughness: 0.88, metalness: 0.12, flatShading: true })
+    );
+    group.add(rock);
+
+    // 放射状に伸びる7本の精密六角柱結晶
+    const spireConfigs = [
+      { r: 0.25, h: 1.05, t: 0.42, pos: [0.0, -0.45, 0.0],   rot: [0.06, 0.2, -0.05] },
+      { r: 0.20, h: 0.86, t: 0.35, pos: [0.34, -0.48, 0.16], rot: [0.22, 0.5, -0.44] },
+      { r: 0.19, h: 0.78, t: 0.32, pos: [-0.32, -0.50, 0.14],rot: [0.18, -0.4, 0.48] },
+      { r: 0.18, h: 0.82, t: 0.34, pos: [0.10, -0.48, -0.34],rot: [-0.46, 0.2, -0.14] },
+      { r: 0.15, h: 0.64, t: 0.28, pos: [-0.26, -0.52, -0.26],rot: [-0.38, 0.7, 0.42] },
+      { r: 0.14, h: 0.56, t: 0.24, pos: [0.38, -0.54, -0.20],rot: [-0.24, -0.5, -0.62] },
+      { r: 0.13, h: 0.50, t: 0.22, pos: [0.04, -0.54, 0.38], rot: [0.58, 0.1, 0.08] },
     ];
-    const main = new THREE.Mesh(new THREE.LatheGeometry(pts, 6), gemMat);
-    group.add(main);
-    // 脇結晶2本
-    const sub1 = main.clone();
-    sub1.scale.set(0.54, 0.58, 0.54);
-    sub1.position.set(0.42, -0.22, 0.14);
-    sub1.rotation.z = -0.44;
-    group.add(sub1);
+    spireConfigs.forEach((cfg) => {
+      const geo = createHexCrystalSpireGeometry(cfg.r, cfg.h, cfg.t);
+      const mesh = new THREE.Mesh(geo, gemMat);
+      mesh.position.set(...cfg.pos);
+      mesh.rotation.set(...cfg.rot);
+      if (!unknown) addFacetHighlightEdges(mesh, geo, 0xffffff, 0.22);
+      group.add(mesh);
+    });
+    if (!unknown) {
+      addCoreSprite(group, glowCol, 1.45, 0.45);
+      addInternalSparkles(group, 0xffffff, 22, 0.65);
+    }
 
-    const sub2 = main.clone();
-    sub2.scale.set(0.44, 0.48, 0.44);
-    sub2.position.set(-0.38, -0.28, -0.18);
-    sub2.rotation.z = 0.52;
-    sub2.rotation.x = 0.22;
-    group.add(sub2);
-    addInnerCore(0.26);
+  // --- 主役2：賢者の石・紅蓮の心臓（ロイヤル・ブリリアントカット） ---
   } else if (s === "stone") {
-    // 賢者の石系：多面体ファセット宝石＋黄金の赤道枠＋脈動コア
-    const gemMat = makeGemMaterial(item, { unknown, mutation });
-    const stone = new THREE.Mesh(new THREE.OctahedronGeometry(0.92, 1), gemMat);
-    stone.scale.set(0.86, 1.16, 0.86);
-    group.add(stone);
+    const gemMat = makeJewelryMaterial(item, { unknown, mutation, mode: "gem" });
+    const gemGeo = createBrilliantCutGeometry(1.06, 0.38, 0.94);
+    const gem = new THREE.Mesh(gemGeo, gemMat);
+    gem.position.y = 0.18;
+    gem.rotation.x = 0.28;
+    if (!unknown) addFacetHighlightEdges(gem, gemGeo, 0xfff5d6, 0.32);
+    group.add(gem);
 
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.025, 12, 64), goldMat);
-    halo.rotation.x = Math.PI / 2.4;
-    halo.userData.spin = 0.7;
-    group.add(halo);
-    addInnerCore(0.44);
+    // 精密な黄金の赤道オービット
+    const r1 = new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.016, 12, 84), goldMat);
+    r1.rotation.set(Math.PI / 2.2, 0.15, 0);
+    r1.userData.spin = 0.55;
+    group.add(r1);
+
+    if (!unknown) {
+      addCoreSprite(group, glowCol, 1.85, 0.65);
+      addInternalSparkles(group, 0xffe8a3, 34, 0.72);
+    }
+
+  // --- 主役3：エメラルド・ステップカット宝石（プリズム・オパール・レビス・聖杯等） ---
+  } else if (s === "prism" || s === "amber" || s === "salt") {
+    const gemMat = makeJewelryMaterial(item, { unknown, mutation, mode: "gem" });
+    const geo = s === "salt"
+      ? createEmeraldCutGeometry(0.92, 0.92, 0.92)
+      : createEmeraldCutGeometry(0.86, 1.24, 0.68);
+    const mesh = new THREE.Mesh(geo, gemMat);
+    mesh.rotation.set(0.22, 0.35, 0.08);
+    if (!unknown) {
+      addFacetHighlightEdges(mesh, geo, 0xffffff, 0.28);
+      addCoreSprite(group, glowCol, 1.5, 0.46);
+      addInternalSparkles(group, glowCol, 24, 0.55);
+    }
+    group.add(mesh);
+
+  // --- 主役4：カットクリスタル香水瓶・霊薬アンプル ---
+  } else if (s === "bottle" || s === "vial") {
+    const isVial = s === "vial";
+    const segs = isVial ? 10 : 12; // 多面カットグラスで光を拾う
+    const profile = isVial
+      ? [
+          new THREE.Vector2(0.001, -0.96),
+          new THREE.Vector2(0.38, -0.92),
+          new THREE.Vector2(0.46, -0.70),
+          new THREE.Vector2(0.46, 0.24),
+          new THREE.Vector2(0.20, 0.56),
+          new THREE.Vector2(0.20, 0.86),
+          new THREE.Vector2(0.27, 0.91),
+        ]
+      : [
+          new THREE.Vector2(0.001, -0.92),
+          new THREE.Vector2(0.68, -0.88),
+          new THREE.Vector2(0.84, -0.45),
+          new THREE.Vector2(0.76, 0.16),
+          new THREE.Vector2(0.44, 0.44),
+          new THREE.Vector2(0.20, 0.62),
+          new THREE.Vector2(0.20, 0.88),
+          new THREE.Vector2(0.28, 0.93),
+        ];
+
+    const glassGeo = new THREE.LatheGeometry(profile, segs);
+    const glassMat = makeJewelryMaterial(item, { unknown, mutation, mode: "glass" });
+    glassMat.flatShading = true;
+    const vessel = new THREE.Mesh(glassGeo, glassMat);
+    if (!unknown) addFacetHighlightEdges(vessel, glassGeo, 0xffffff, 0.14);
+    group.add(vessel);
+
+    // 内部発光霊薬
+    const liqGeo = new THREE.LatheGeometry(
+      isVial
+        ? [new THREE.Vector2(0.001, -0.86), new THREE.Vector2(0.36, -0.82), new THREE.Vector2(0.39, -0.02), new THREE.Vector2(0.001, -0.02)]
+        : [new THREE.Vector2(0.001, -0.82), new THREE.Vector2(0.62, -0.78), new THREE.Vector2(0.72, -0.35), new THREE.Vector2(0.66, 0.04), new THREE.Vector2(0.001, 0.04)],
+      24
+    );
+    const liqMat = new THREE.MeshPhysicalMaterial({
+      color: c1,
+      emissive: c2,
+      emissiveIntensity: unknown ? 0.05 : 0.85,
+      roughness: 0.12,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.9,
+    });
+    group.add(new THREE.Mesh(liqGeo, liqMat));
+
+    // 黄金の首輪＋ブリリアントカット栓
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.032, 12, 32), goldMat);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.y = 0.72;
+    const stopperGeo = createBrilliantCutGeometry(0.26, 0.12, 0.22);
+    const stopper = new THREE.Mesh(stopperGeo, makeJewelryMaterial(item, { unknown, mutation, mode: "gem" }));
+    stopper.position.y = 1.06;
+    group.add(collar, stopper);
+
+    if (!unknown) {
+      addCoreSprite(group, glowCol, 1.3, 0.38);
+      addInternalSparkles(group, 0xfff0c2, 18, 0.45);
+    }
+
+  // --- 主役5：天球の箱庭・小銀河（精密アストロラーベ＆350星粒銀河） ---
   } else if (s === "cosmos") {
-    // 天球の箱庭・小銀河：透明ガラス球の中に渦巻く星粒＋2重天球儀リング
-    const glassMat = makeGemMaterial(item, { unknown, mutation, glass: true });
-    const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.88, 36, 36), glassMat);
+    const glassMat = makeJewelryMaterial(item, { unknown, mutation, mode: "glass" });
+    const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.86, 48, 48), glassMat);
     group.add(sphere);
 
     if (!unknown) {
-      const starCount = 140;
-      const pos = new Float32Array(starCount * 3);
-      for (let i = 0; i < starCount; i++) {
+      // 350星粒の3本腕・対数螺旋銀河
+      const count = 340;
+      const pos = new Float32Array(count * 3);
+      const cols = new Float32Array(count * 3);
+      const colInner = new THREE.Color(0xfff5d6);
+      const colOuter = c1.clone();
+      for (let i = 0; i < count; i++) {
         const arm = (i % 3) * ((Math.PI * 2) / 3);
-        const r = Math.pow(Math.random(), 0.7) * 0.68;
-        const angle = arm + r * 4.5 + (Math.random() - 0.5) * 0.55;
-        pos[i * 3] = Math.cos(angle) * r;
-        pos[i * 3 + 1] = (Math.random() - 0.5) * 0.22;
-        pos[i * 3 + 2] = Math.sin(angle) * r;
+        const r = Math.pow(Math.random(), 0.72) * 0.70;
+        const a = arm + r * 5.2 + (Math.random() - 0.5) * 0.52;
+        pos[i * 3] = Math.cos(a) * r;
+        pos[i * 3 + 1] = (Math.random() - 0.5) * (0.18 * (1 - r * 0.7));
+        pos[i * 3 + 2] = Math.sin(a) * r;
+        const mixed = colInner.clone().lerp(colOuter, r / 0.7);
+        cols[i * 3] = mixed.r;
+        cols[i * 3 + 1] = mixed.g;
+        cols[i * 3 + 2] = mixed.b;
       }
       const pGeo = new THREE.BufferGeometry();
       pGeo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-      const stars = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0xfff2c2, size: 0.055, transparent: true, opacity: 0.95 }));
-      stars.userData.spin = 0.9;
-      group.add(stars);
+      pGeo.setAttribute("color", new THREE.BufferAttribute(cols, 3));
+      const galaxy = new THREE.Points(
+        pGeo,
+        new THREE.PointsMaterial({
+          size: 0.085,
+          map: getGlowTexture(),
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.96,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      galaxy.rotation.z = 0.28;
+      galaxy.userData.spin = 0.75;
+      group.add(galaxy);
+      addCoreSprite(group, 0xfff0cc, 1.05, 0.75);
     }
 
-    const r1 = new THREE.Mesh(new THREE.TorusGeometry(1.14, 0.028, 12, 64), goldMat);
-    r1.rotation.set(0.55, 0.2, 0.4);
-    r1.userData.spin = 0.6;
-    const r2 = new THREE.Mesh(new THREE.TorusGeometry(1.28, 0.02, 12, 64), goldMat);
-    r2.rotation.set(-0.65, 0.4, -0.2);
-    r2.userData.spin = -0.45;
-    group.add(r1, r2);
-    addInnerCore(0.22);
+    // 3重ジンバル真鍮リング＋軌道衛星
+    [
+      { r: 1.08, t: 0.022, rot: [0.45, 0.2, 0.3],  sp: 0.5 },
+      { r: 1.24, t: 0.016, rot: [-0.62, 0.35, 0],  sp: -0.38 },
+      { r: 1.38, t: 0.012, rot: [1.1, -0.4, 0.5],  sp: 0.25 },
+    ].forEach((rc) => {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(rc.r, rc.t, 14, 96), goldMat);
+      ring.rotation.set(...rc.rot);
+      ring.userData.spin = rc.sp;
+      const sat = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 16), goldMat);
+      sat.position.set(rc.r, 0, 0);
+      ring.add(sat);
+      group.add(ring);
+    });
+
+  // --- 主役6：真の最終ゴール『星辰の創世球 / 夜の創世記』 ---
   } else if (s === "egg") {
-    // 創世球：卵型ガラス宇宙＋中心で燃える賢者の石＋3重天球リング
-    const glassMat = makeGemMaterial(item, { unknown, mutation, glass: true });
-    const egg = new THREE.Mesh(new THREE.SphereGeometry(0.85, 36, 36), glassMat);
+    const glassMat = makeJewelryMaterial(item, { unknown, mutation, mode: "glass" });
+    const egg = new THREE.Mesh(new THREE.SphereGeometry(0.92, 48, 48), glassMat);
     egg.scale.set(0.84, 1.18, 0.84);
     group.add(egg);
 
-    const innerStone = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.38, 0),
-      new THREE.MeshPhysicalMaterial({ color: 0xff3b62, emissive: 0xff2244, emissiveIntensity: 1.2, roughness: 0.1, flatShading: true })
+    // 中心で恒星として燃えるミニ・ブリリアント賢者の石
+    const coreGeo = createBrilliantCutGeometry(0.42, 0.16, 0.38);
+    const core = new THREE.Mesh(
+      coreGeo,
+      new THREE.MeshPhysicalMaterial({
+        color: 0xff3b62,
+        emissive: 0xff2a55,
+        emissiveIntensity: 1.35,
+        roughness: 0.05,
+        flatShading: true,
+      })
     );
-    innerStone.userData.spin = 1.8;
-    group.add(innerStone);
+    core.userData.spin = 1.4;
+    group.add(core);
 
-    [1.12, 1.26, 1.4].forEach((rad, i) => {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.022, 12, 64), goldMat);
-      ring.rotation.set(0.6 * (i + 1), 0.4 * i, -0.5 * i);
-      ring.userData.spin = (i % 2 === 0 ? 1 : -1) * (0.45 + i * 0.22);
+    [1.14, 1.30, 1.46].forEach((rad, i) => {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.02, 14, 96), goldMat);
+      ring.rotation.set(0.55 * (i + 1), 0.38 * i, -0.42 * i);
+      ring.userData.spin = (i % 2 === 0 ? 1 : -1) * (0.45 + i * 0.2);
       group.add(ring);
     });
-  } else if (s === "bottle" || s === "vial") {
-    // アンティーク香水瓶・アンプル（外ガラス＋内部発光液体＋金栓）
-    const isVial = s === "vial";
-    const profile = isVial
-      ? [new THREE.Vector2(0.01, -0.95), new THREE.Vector2(0.42, -0.85), new THREE.Vector2(0.42, 0.25), new THREE.Vector2(0.18, 0.55), new THREE.Vector2(0.18, 0.85), new THREE.Vector2(0.24, 0.90)]
-      : [new THREE.Vector2(0.01, -0.92), new THREE.Vector2(0.72, -0.78), new THREE.Vector2(0.82, -0.22), new THREE.Vector2(0.55, 0.34), new THREE.Vector2(0.2, 0.62), new THREE.Vector2(0.2, 0.9), new THREE.Vector2(0.28, 0.95)];
-    const glassMat = makeGemMaterial(item, { unknown, mutation, glass: true });
-    const vessel = new THREE.Mesh(new THREE.LatheGeometry(profile, 28), glassMat);
-    group.add(vessel);
 
-    const liqScale = isVial ? [0.34, 0.52, 0.34] : [0.64, 0.48, 0.64];
-    const liq = new THREE.Mesh(
-      new THREE.SphereGeometry(1, 24, 24),
-      new THREE.MeshPhysicalMaterial({ color: c1, emissive: c2, emissiveIntensity: 0.75, roughness: 0.15, transparent: true, opacity: 0.92 })
-    );
-    liq.scale.set(...liqScale);
-    liq.position.y = -0.36;
-    group.add(liq);
-
-    const stopper = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), goldMat);
-    stopper.position.y = 1.04;
-    group.add(stopper);
-  } else if (s === "prism") {
-    const gemMat = makeGemMaterial(item, { unknown, mutation });
-    const prism = new THREE.Mesh(new THREE.ConeGeometry(0.86, 1.55, 4), gemMat);
-    prism.position.y = 0.05;
-    group.add(prism);
-    addInnerCore(0.32);
-  } else if (s === "ingot") {
-    const metalMat = makeGemMaterial(item, { unknown, mutation, metallic: true });
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.76, 0.58, 4), metalMat);
-    bar.rotation.y = Math.PI / 4;
-    bar.scale.set(1.45, 0.85, 0.85);
-    group.add(bar);
-  } else if (s === "gear") {
-    const metalMat = makeGemMaterial(item, { unknown, mutation, metallic: true });
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.16, 14, 32), metalMat);
-    group.add(ring);
-    const toothGeo = new THREE.BoxGeometry(0.18, 0.24, 0.18);
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2;
-      const t = new THREE.Mesh(toothGeo, goldMat);
-      t.position.set(Math.cos(a) * 0.88, Math.sin(a) * 0.88, 0);
-      t.rotation.z = a;
-      group.add(t);
+    if (!unknown) {
+      addCoreSprite(group, 0xffe8a3, 2.0, 0.72);
+      addInternalSparkles(group, 0xfff2cc, 48, 0.85);
     }
-    const inner = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.06, 10, 24), goldMat);
-    group.add(inner);
+
+  // --- 精密天体機構・金属・オーブ ---
+  } else if (s === "gear") {
+    const metalMat = makeJewelryMaterial(item, { unknown, mutation, mode: "metal" });
+    const shape = new THREE.Shape();
+    const teeth = 12;
+    const outerR = 0.88, innerR = 0.72;
+    for (let i = 0; i < teeth * 4; i++) {
+      const a = (i / (teeth * 4)) * Math.PI * 2;
+      const r = i % 4 === 1 || i % 4 === 2 ? outerR : innerR;
+      const x = Math.cos(a) * r, y = Math.sin(a) * r;
+      if (i === 0) shape.moveTo(x, y);
+      else shape.lineTo(x, y);
+    }
+    shape.closePath();
+    const hole = new THREE.Path();
+    hole.absarc(0, 0, 0.44, 0, Math.PI * 2, true);
+    shape.holes.push(hole);
+
+    const gearGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.14, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.025, bevelSegments: 2 });
+    gearGeo.center();
+    const gear = new THREE.Mesh(gearGeo, metalMat);
+    group.add(gear);
+
+    const innerRing = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.035, 12, 48), goldMat);
+    group.add(innerRing);
+
+    // 軸受けルビー宝石
+    const jewel = new THREE.Mesh(createBrilliantCutGeometry(0.24, 0.1, 0.18), makeJewelryMaterial(item, { unknown, mutation, mode: "gem" }));
+    jewel.rotation.x = Math.PI / 2;
+    group.add(jewel);
+  } else if (s === "ingot") {
+    const metalMat = makeJewelryMaterial(item, { unknown, mutation, mode: "metal" });
+    const geo = createEmeraldCutGeometry(1.38, 0.52, 0.72);
+    const bar = new THREE.Mesh(geo, metalMat);
+    bar.rotation.set(0.28, 0.4, 0);
+    if (!unknown) addFacetHighlightEdges(bar, geo, 0xfff2cc, 0.25);
+    group.add(bar);
   } else if (s === "crown") {
-    const metalMat = makeGemMaterial(item, { unknown, mutation, metallic: true });
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.66, 0.42, 18, 1, true), metalMat);
-    base.position.y = -0.25;
-    group.add(base);
+    const metalMat = makeJewelryMaterial(item, { unknown, mutation, mode: "metal" });
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.11, 14, 48), metalMat);
+    band.rotation.x = Math.PI / 2;
+    band.position.y = -0.22;
+    group.add(band);
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
-      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.62, 4), goldMat);
-      spike.position.set(Math.cos(a) * 0.68, 0.2, Math.sin(a) * 0.68);
-      group.add(spike);
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.62, 4), goldMat);
+      spire.position.set(Math.cos(a) * 0.74, 0.14, Math.sin(a) * 0.74);
+      const gem = new THREE.Mesh(createBrilliantCutGeometry(0.14, 0.06, 0.12), makeJewelryMaterial(item, { unknown, mutation, mode: "gem" }));
+      gem.position.set(Math.cos(a) * 0.74, 0.50, Math.sin(a) * 0.74);
+      group.add(spire, gem);
     }
-    addInnerCore(0.28);
+    if (!unknown) addCoreSprite(group, glowCol, 1.35, 0.45);
   } else if (s === "mirror") {
-    const frame = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.08, 14, 40), goldMat);
-    frame.scale.set(0.88, 1.12, 1);
-    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.68, 36), makeGemMaterial(item, { unknown, mutation, glass: true }));
-    lens.scale.set(0.88, 1.12, 1);
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 0.65, 12), goldMat);
-    handle.position.y = -1.05;
-    group.add(frame, lens, handle);
+    const frame = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.065, 16, 64), goldMat);
+    frame.scale.set(0.84, 1.12, 1);
+    const glass = new THREE.Mesh(new THREE.CircleGeometry(0.73, 48), makeJewelryMaterial(item, { unknown, mutation, mode: "glass" }));
+    glass.scale.set(0.84, 1.12, 1);
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.075, 0.66, 16), goldMat);
+    handle.position.y = -1.14;
+    group.add(frame, glass, handle);
+    if (!unknown) addCoreSprite(group, glowCol, 1.2, 0.32);
   } else if (s === "orb") {
-    const orbMat = makeGemMaterial(item, { unknown, mutation, glass: true });
-    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.85, 36, 36), orbMat);
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.88, 48, 48), makeJewelryMaterial(item, { unknown, mutation, mode: "glass" }));
     group.add(orb);
-    addInnerCore(0.38);
-  } else if (s === "amber") {
-    const gemMat = makeGemMaterial(item, { unknown, mutation });
-    const lump = new THREE.Mesh(new THREE.DodecahedronGeometry(0.82, 1), gemMat);
-    lump.scale.set(0.92, 1.12, 0.78);
-    group.add(lump);
-    addInnerCore(0.26);
-  } else if (s === "salt") {
-    const gemMat = makeGemMaterial(item, { unknown, mutation });
-    const cube1 = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.92, 0.92), gemMat);
-    cube1.rotation.set(0.45, 0.55, 0.25);
-    const cube2 = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.55, 0.55), gemMat);
-    cube2.position.set(0.45, -0.32, 0.22);
-    cube2.rotation.set(-0.3, 0.4, 0.5);
-    group.add(cube1, cube2);
-  } else if (s === "wax") {
-    const waxMat = new THREE.MeshPhysicalMaterial({ color: c1, emissive: c2, emissiveIntensity: 0.28, roughness: 0.32, clearcoat: 0.6 });
-    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.52, 1.15, 22), waxMat);
-    cyl.position.y = -0.18;
-    const flame = new THREE.Mesh(
-      new THREE.ConeGeometry(0.18, 0.52, 12),
-      new THREE.MeshBasicMaterial({ color: unknown ? 0x30384f : 0xffe896 })
-    );
-    flame.position.y = 0.68;
-    group.add(cyl, flame);
-  } else if (s === "herb" || s === "petal") {
-    const gemMat = makeGemMaterial(item, { unknown, mutation });
-    const count = s === "herb" ? 5 : 4;
-    for (let i = 0; i < count; i++) {
-      const leaf = new THREE.Mesh(new THREE.OctahedronGeometry(0.46, 1), gemMat);
-      leaf.scale.set(0.52, 1.35, 0.22);
-      const a = (i / count) * Math.PI * 2;
-      leaf.position.set(Math.cos(a) * 0.28, (i - 1.5) * 0.12, Math.sin(a) * 0.28);
-      leaf.rotation.set(0.35, a, 0.45);
-      group.add(leaf);
+    if (!unknown) {
+      addCoreSprite(group, glowCol, 1.45, 0.65);
+      addInternalSparkles(group, 0xffffff, 26, 0.64);
     }
-    addInnerCore(0.2);
+
+  // --- 基礎素材（植物・蝋・粉末等）：高級ガラスキューブ封入標本で統一 ---
   } else {
-    // powder / ash：光の結晶粒クラスタ
-    const gemMat = makeGemMaterial(item, { unknown, mutation });
-    const mound = new THREE.Mesh(new THREE.ConeGeometry(0.92, 0.72, 12), gemMat);
-    mound.position.y = -0.25;
-    group.add(mound);
-    for (let i = 0; i < 14; i++) {
-      const grain = new THREE.Mesh(new THREE.OctahedronGeometry(0.1 + Math.random() * 0.08, 0), gemMat);
-      const a = Math.random() * Math.PI * 2;
-      const r = 0.2 + Math.random() * 0.62;
-      grain.position.set(Math.cos(a) * r, -0.35 + Math.random() * 0.75, Math.sin(a) * r);
-      group.add(grain);
+    const cubeGeo = new THREE.BoxGeometry(1.16, 1.16, 1.16);
+    const cubeGlass = new THREE.Mesh(
+      cubeGeo,
+      new THREE.MeshPhysicalMaterial({
+        color: 0xeaf2ff,
+        roughness: 0.05,
+        transmission: 0.9,
+        thickness: 1.4,
+        ior: 1.5,
+        clearcoat: 1.0,
+        transparent: true,
+        opacity: 0.85,
+      })
+    );
+    cubeGlass.rotation.set(0.24, 0.52, 0.08);
+    addFacetHighlightEdges(cubeGlass, cubeGeo, unknown ? 0x3b455e : 0xe8c772, 0.35);
+    group.add(cubeGlass);
+
+    // 内部に封入されたエッセンス結晶核
+    const innerGeo = createBrilliantCutGeometry(0.46, 0.18, 0.40);
+    const inner = new THREE.Mesh(innerGeo, makeJewelryMaterial(item, { unknown, mutation, mode: "gem" }));
+    inner.userData.spin = 0.8;
+    group.add(inner);
+
+    if (!unknown) {
+      addCoreSprite(group, glowCol, 1.25, 0.45);
+      addInternalSparkles(group, glowCol, 18, 0.44);
     }
   }
 
-  // 変異タグの3D追加演出
+  // 変異タグの3D追加演出（上品なハイジュエリー仕上げ）
   if (!unknown && mutation) {
     if (mutation === "twin") {
-      const twinClone = group.clone();
-      twinClone.scale.setScalar(0.68);
-      twinClone.position.set(0.46, -0.14, 0.16);
-      twinClone.rotation.z = -0.42;
-      group.add(twinClone);
+      const twin = group.clone();
+      twin.scale.setScalar(0.62);
+      twin.position.set(0.56, -0.18, 0.16);
+      twin.rotation.z = -0.38;
+      group.add(twin);
     }
     if (mutation === "nebula") {
-      const nCount = 72;
-      const arr = new Float32Array(nCount * 3);
-      for (let i = 0; i < nCount; i++) {
-        const rad = 0.65 + Math.random() * 0.65;
-        const th = Math.random() * Math.PI * 2;
-        const ph = Math.acos(2 * Math.random() - 1);
-        arr[i * 3] = rad * Math.sin(ph) * Math.cos(th);
-        arr[i * 3 + 1] = rad * Math.cos(ph);
-        arr[i * 3 + 2] = rad * Math.sin(ph) * Math.sin(th);
-      }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute("position", new THREE.BufferAttribute(arr, 3));
-      const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xdba6ff, size: 0.07, transparent: true, opacity: 0.9 }));
-      pts.userData.spin = -0.7;
-      group.add(pts);
+      addInternalSparkles(group, 0xd8a6ff, 56, 1.15);
     }
     if (mutation === "purity" || mutation === "astral") {
-      const halo = new THREE.Mesh(new THREE.TorusGeometry(1.36, 0.018, 10, 64), goldMat);
-      halo.rotation.x = Math.PI / 2.2;
-      halo.userData.spin = 1.1;
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(1.42, 0.012, 12, 84), goldMat);
+      halo.rotation.x = Math.PI / 2.3;
+      halo.userData.spin = 0.9;
       group.add(halo);
     }
     if (mutation === "aurora") {
-      const auroraRing = new THREE.Mesh(
-        new THREE.TorusGeometry(1.26, 0.025, 12, 64),
-        new THREE.MeshBasicMaterial({ color: 0x8ef2ff, transparent: true, opacity: 0.72 })
+      const aurora = new THREE.Mesh(
+        new THREE.TorusGeometry(1.34, 0.016, 12, 84),
+        new THREE.MeshBasicMaterial({ color: 0x92f4ff, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending })
       );
-      auroraRing.rotation.set(0.8, 0.4, 0);
-      auroraRing.userData.spin = -0.9;
-      group.add(auroraRing);
+      aurora.rotation.set(0.78, 0.36, 0);
+      aurora.userData.spin = -0.75;
+      group.add(aurora);
     }
   }
 
@@ -412,134 +809,144 @@ function disposeObject3D(root) {
 }
 
 // =========================================================
-// 2. メイン錬成ステージ 3D エンジン（Three.js）
+// 4. メイン 3D 錬成ステージ（Bloom + 引き算シネマティック演出）
 // =========================================================
 export function createStage3D(canvasEl) {
-  let renderer, scene, camera;
+  let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas: canvasEl, alpha: true, antialias: true, powerPreference: "high-performance" });
+    renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true, powerPreference: "high-performance" });
   } catch {
     return createDummyStage3D();
   }
 
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.28;
+  renderer.toneMappingExposure = 1.18;
 
-  scene = new THREE.Scene();
-  scene.environment = buildEnvironmentTexture(renderer);
+  const scene = new THREE.Scene();
+  const bgNormal = new THREE.Color(0x05070e);
+  const bgFever = new THREE.Color(0x110409);
+  scene.background = bgNormal.clone();
 
-  camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
-  camera.position.set(0, 0.35, 6.2);
+  // スタジオ環境反射（本物の宝石ハイライトの要）
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  pmrem.dispose();
+
+  const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
+  camera.position.set(0, 0.25, 6.0);
   camera.lookAt(0, 0, 0);
 
-  // ライティング
-  const amb = new THREE.AmbientLight(0x8899cc, 0.65);
-  const keyLight = new THREE.PointLight(0xfff1cc, 32, 22);
-  keyLight.position.set(3.2, 4.2, 4.5);
-  const rimLight = new THREE.PointLight(0x7cc8ff, 26, 20);
-  rimLight.position.set(-4.0, 1.5, -2.5);
-  const flameLight = new THREE.PointLight(0xffaa44, 18, 16);
-  flameLight.position.set(0, -2.4, 1.8);
-  scene.add(amb, keyLight, rimLight, flameLight);
+  // ポストプロセス：UnrealBloomPass（本物の光の滲み）
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloomPass = new UnrealBloomPass(new THREE.Vector2(340, 310), 0.58, 0.55, 0.68);
+  composer.addPass(bloomPass);
+  composer.addPass(new OutputPass());
 
-  // 3D 天球儀リング群
-  const astroGroup = new THREE.Group();
-  const ringMat = new THREE.MeshStandardMaterial({
-    color: 0xe6c365,
-    metalness: 0.9,
-    roughness: 0.25,
-    emissive: 0x5c420c,
-    emissiveIntensity: 0.5,
+  // 繊細なスタジオ3点ライティング
+  const keyLight = new THREE.PointLight(0xfff4d8, 28, 22);
+  keyLight.position.set(3.4, 4.4, 4.2);
+  const rimLight = new THREE.PointLight(0x88c8ff, 22, 20);
+  rimLight.position.set(-4.2, 1.8, -2.6);
+  const accentLight = new THREE.PointLight(0xd6b669, 14, 16);
+  accentLight.position.set(0, -2.8, 2.2);
+  scene.add(keyLight, rimLight, accentLight);
+
+  // 背景：1枚の極細黄金星図魔法陣（ゴチャゴチャ図形を廃止）
+  const sigilMat = new THREE.MeshBasicMaterial({
+    map: getAstrolabeSigilTexture(),
+    color: 0xe8c772,
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.42,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
   });
-  const astroR1 = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.018, 10, 88), ringMat);
-  const astroR2 = new THREE.Mesh(new THREE.TorusGeometry(1.78, 0.015, 10, 72), ringMat);
-  const astroR3 = new THREE.Mesh(new THREE.TorusGeometry(1.42, 0.014, 10, 64), ringMat);
-  astroR1.rotation.set(0.35, 0.1, 0);
-  astroR2.rotation.set(-0.55, 0.4, 0.2);
-  astroR3.rotation.set(0.85, -0.3, 0.5);
-  astroGroup.add(astroR1, astroR2, astroR3);
-  scene.add(astroGroup);
+  const sigilPlane = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6), sigilMat);
+  sigilPlane.position.set(0, -0.05, -0.8);
+  scene.add(sigilPlane);
 
-  // 背景星屑パーティクル（3D空間）
-  const starPos = new Float32Array(120 * 3);
-  for (let i = 0; i < 120; i++) {
-    const r = 2.1 + Math.random() * 2.8;
-    const t = Math.random() * Math.PI * 2;
-    const p = Math.acos(2 * Math.random() - 1);
-    starPos[i * 3] = r * Math.sin(p) * Math.cos(t);
-    starPos[i * 3 + 1] = r * Math.cos(p);
-    starPos[i * 3 + 2] = r * Math.sin(p) * Math.sin(t) - 1.0;
+  // 遠くの微細な星粒
+  const sPos = new Float32Array(90 * 3);
+  for (let i = 0; i < 90; i++) {
+    sPos[i * 3] = (Math.random() - 0.5) * 9;
+    sPos[i * 3 + 1] = (Math.random() - 0.5) * 6;
+    sPos[i * 3 + 2] = -1.5 - Math.random() * 4;
   }
-  const starGeo = new THREE.BufferGeometry();
-  starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
-  const bgStars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xf6e2a4, size: 0.045, transparent: true, opacity: 0.75 }));
+  const sGeo = new THREE.BufferGeometry();
+  sGeo.setAttribute("position", new THREE.BufferAttribute(sPos, 3));
+  const bgStars = new THREE.Points(
+    sGeo,
+    new THREE.PointsMaterial({ color: 0xf7e6b2, map: getGlowTexture(), size: 0.09, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
   scene.add(bgStars);
 
-  // 中央フラスコエネルギー核（待機・蒸留中）
-  const coreGroup = new THREE.Group();
-  const coreGlass = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(0.95, 3),
-    new THREE.MeshPhysicalMaterial({
-      color: 0xaad4ff,
-      emissive: 0x1e3570,
-      emissiveIntensity: 0.35,
-      roughness: 0.08,
-      transmission: 0.85,
-      thickness: 1.5,
-      ior: 1.48,
-      clearcoat: 1.0,
+  // 蒸留中の中心収束コア（シンプルな超高輝度光球）
+  const singSprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: getGlowTexture(),
+      color: 0xf7e6b2,
       transparent: true,
-      opacity: 0.65,
+      opacity: 0.0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
     })
   );
-  const corePlasma = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.42, 1),
-    new THREE.MeshBasicMaterial({ color: 0xf5df98, transparent: true, opacity: 0.65, wireframe: true })
-  );
-  coreGroup.add(coreGlass, corePlasma);
-  scene.add(coreGroup);
+  singSprite.scale.set(0.4, 0.4, 1);
+  scene.add(singSprite);
 
-  // 投入素材の公転オーブ群（最大4個）
+  // 臨界タップの衝撃リングプール
+  const shockRings = [];
+  function spawnShockRing(colorHex = 0xf7e6b2) {
+    const mesh = new THREE.Mesh(
+      new THREE.RingGeometry(0.18, 0.23, 64),
+      new THREE.MeshBasicMaterial({
+        color: colorHex,
+        transparent: true,
+        opacity: 0.9,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    mesh.position.set(0, 0, 0.2);
+    scene.add(mesh);
+    shockRings.push({ mesh, age: 0 });
+  }
+
+  // 投入素材の光オーブ群（最大4個＋尾っぽ粒）
   const orbitGroup = new THREE.Group();
   scene.add(orbitGroup);
   let orbitOrbs = [];
 
-  // 完成3D標本ホルダー
+  // 完成3D宝石ホルダー
   const specimenHolder = new THREE.Group();
   scene.add(specimenHolder);
   let currentSpecimen = null;
   let popScale = 1;
 
-  // 状態変数
+  // アニメーション状態
   let mode = "idle"; // idle | brewing | ready
-  let brewIntensity = 0;
-  let flameColorTarget = new THREE.Color(0xffaa44);
+  let brewProgress = 0;
+  let feverMode = false;
+  let accentTarget = new THREE.Color(0xd6b669);
+  let bloomBoost = 0;
+  let camShake = 0;
 
-  // ドラッグ回転（慣性付き）
-  let dragging = false;
-  let lastX = 0, lastY = 0;
-  let velX = 0, velY = 0;
-  let userRotX = 0, userRotY = 0;
-
+  // ドラッグ慣性回転
+  let dragging = false, lx = 0, ly = 0, vx = 0, vy = 0, rx = 0.16, ry = 0;
   canvasEl.addEventListener("pointerdown", (e) => {
-    dragging = true;
-    lastX = e.clientX;
-    lastY = e.clientY;
+    if (mode !== "ready") return;
+    dragging = true; lx = e.clientX; ly = e.clientY;
     canvasEl.setPointerCapture?.(e.pointerId);
   });
   window.addEventListener("pointermove", (e) => {
     if (!dragging) return;
-    const dx = e.clientX - lastX;
-    const dy = e.clientY - lastY;
-    lastX = e.clientX;
-    lastY = e.clientY;
-    velY = dx * 0.012;
-    velX = dy * 0.012;
-    userRotY += velY;
-    userRotX = Math.max(-1.1, Math.min(1.1, userRotX + velX));
+    const dx = e.clientX - lx, dy = e.clientY - ly;
+    lx = e.clientX; ly = e.clientY;
+    vy = dx * 0.012; vx = dy * 0.012;
+    ry += vy; rx = Math.max(-1.05, Math.min(1.05, rx + vx));
   });
   window.addEventListener("pointerup", () => { dragging = false; });
 
@@ -547,8 +954,10 @@ export function createStage3D(canvasEl) {
     const parent = canvasEl.parentElement;
     if (!parent) return;
     const w = parent.clientWidth || 340;
-    const h = parent.clientHeight || 332;
+    const h = parent.clientHeight || 310;
     renderer.setSize(w, h, false);
+    composer.setSize(w, h);
+    bloomPass.setSize(w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
@@ -558,7 +967,6 @@ export function createStage3D(canvasEl) {
   }
 
   function setSlots(specimens) {
-    // 既存オーブ破棄
     orbitOrbs.forEach((o) => { orbitGroup.remove(o); disposeObject3D(o); });
     orbitOrbs = [];
 
@@ -566,65 +974,83 @@ export function createStage3D(canvasEl) {
     valid.forEach((sp, i) => {
       const it = D.ITEMS[sp.itemId];
       if (!it) return;
-      const orb = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.22, 1),
-        new THREE.MeshPhysicalMaterial({
-          color: new THREE.Color(it.c1),
-          emissive: new THREE.Color(it.glow || it.c1),
-          emissiveIntensity: 0.9,
-          roughness: 0.12,
-          clearcoat: 1.0,
-          flatShading: true,
+      const orbGroup = new THREE.Group();
+      const col = new THREE.Color(it.glow || it.c1);
+      // 輝く光粒スプライト＋極小の宝石核
+      const spr = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: getGlowTexture(),
+          color: col,
+          transparent: true,
+          opacity: 0.95,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
         })
       );
-      orb.userData.baseAngle = (i / Math.max(1, valid.length)) * Math.PI * 2;
-      orb.userData.phase = i * 1.4;
-      orbitGroup.add(orb);
-      orbitOrbs.push(orb);
+      spr.scale.set(0.75, 0.75, 1);
+      const core = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.11, 0),
+        new THREE.MeshBasicMaterial({ color: 0xffffff })
+      );
+      orbGroup.add(spr, core);
+      orbGroup.userData = { baseAngle: (i / Math.max(1, valid.length)) * Math.PI * 2, phase: i * 1.6 };
+      orbitGroup.add(orbGroup);
+      orbitOrbs.push(orbGroup);
     });
 
     if (valid.length > 0) {
       const avg = new THREE.Color(0, 0, 0);
-      valid.forEach((sp) => avg.add(new THREE.Color(D.ITEMS[sp.itemId].c1)));
+      valid.forEach((sp) => avg.add(new THREE.Color(D.ITEMS[sp.itemId].glow || D.ITEMS[sp.itemId].c1)));
       avg.multiplyScalar(1 / valid.length);
-      coreGlass.material.color.copy(avg);
-      corePlasma.material.color.copy(avg);
-      flameColorTarget.copy(avg);
+      accentTarget.copy(avg);
     } else {
-      coreGlass.material.color.set(0xaad4ff);
-      corePlasma.material.color.set(0xf5df98);
-      flameColorTarget.set(0xffaa44);
+      accentTarget.set(0xd6b669);
     }
   }
 
   function setBrewing(active, flameTier = "amber") {
     mode = active ? "brewing" : (currentSpecimen ? "ready" : "idle");
-    const colorMap = {
-      amber: 0xff9d3b,
-      emerald: 0x44f0a8,
-      azure: 0x56c8ff,
-      violet: 0xd580ff,
-      platinum: 0xfff0aa,
-    };
+    const cmap = { amber: 0xffb35c, emerald: 0x56f0b2, azure: 0x6ed6ff, violet: 0xd89eff, platinum: 0xfff2b8 };
     if (active) {
-      flameColorTarget.set(colorMap[flameTier] || 0xffaa44);
-      coreGroup.visible = true;
+      accentTarget.set(cmap[flameTier] || 0xf7e6b2);
+      orbitGroup.visible = true;
+    } else {
+      brewProgress = 0;
     }
+  }
+
+  function setBrewProgress(p) {
+    brewProgress = Math.max(0, Math.min(1, p));
+  }
+
+  function pulseResonance(level = 1, colorHex = 0xf7e6b2) {
+    accentTarget.set(colorHex);
+    spawnShockRing(colorHex);
+    bloomBoost = Math.min(1.4, bloomBoost + 0.35 + level * 0.08);
+    camShake = Math.min(0.14, 0.04 + level * 0.02);
+  }
+
+  function triggerRevealFlash(colorHex = 0xf7e6b2) {
+    accentTarget.set(colorHex);
+    spawnShockRing(colorHex);
+    bloomBoost = 1.65;
+    camShake = 0.12;
   }
 
   function showSpecimen(itemId, mutation = null) {
     clearSpecimen();
     mode = "ready";
-    coreGroup.visible = false;
     orbitGroup.visible = false;
     currentSpecimen = buildSpecimenMesh3D(itemId, { mutation });
     specimenHolder.add(currentSpecimen);
-    popScale = 0.08;
-    userRotX = 0.15;
-    userRotY = 0;
+    popScale = 0.05;
+    rx = 0.16;
+    ry = 0.2;
+    vx = 0;
+    vy = 0.06; // 登場時に艶やかにひと回りする初速
 
     const it = D.ITEMS[itemId];
-    if (it) flameColorTarget.set(it.glow || it.c1);
+    if (it) accentTarget.set(it.glow || it.c1);
   }
 
   function clearSpecimen() {
@@ -634,88 +1060,134 @@ export function createStage3D(canvasEl) {
       currentSpecimen = null;
     }
     mode = "idle";
-    coreGroup.visible = true;
+    brewProgress = 0;
     orbitGroup.visible = true;
   }
 
-  // メインアニメーションループ
+  function setFever(active) {
+    feverMode = Boolean(active);
+  }
+
   let t = 0;
   function animate() {
     requestAnimationFrame(animate);
     t += 0.016;
 
-    const targetIntensity = mode === "brewing" ? 1 : 0;
-    brewIntensity += (targetIntensity - brewIntensity) * 0.06;
+    // 背景＆リムライト（通常 vs 紅月フィーバー）
+    scene.background.lerp(feverMode ? bgFever : bgNormal, 0.04);
+    accentLight.color.lerp(accentTarget, 0.08);
+    rimLight.color.lerp(feverMode ? new THREE.Color(0xff4a72) : new THREE.Color(0x88c8ff), 0.05);
 
-    // 天球儀回転（蒸留中は高速回転）
-    const spinMul = 1 + brewIntensity * 5.2;
-    astroR1.rotation.z += 0.003 * spinMul;
-    astroR2.rotation.x += 0.0045 * spinMul;
-    astroR2.rotation.y += 0.0035 * spinMul;
-    astroR3.rotation.y -= 0.006 * spinMul;
-    bgStars.rotation.y += 0.0008 * spinMul;
+    // ブルームとカメラシェイク減衰
+    bloomBoost *= 0.9;
+    camShake *= 0.86;
+    bloomPass.strength = 0.56 + bloomBoost + (mode === "brewing" ? brewProgress * 0.55 : 0);
 
-    // ライト色の滑らかな補間
-    flameLight.color.lerp(flameColorTarget, 0.08);
-    flameLight.intensity = 18 + brewIntensity * 28 + Math.sin(t * 14) * (2 + brewIntensity * 6);
+    // 繊細な星図魔法陣の回転
+    const sigilSpeed = mode === "brewing" ? 0.004 + brewProgress * 0.028 : 0.0018;
+    sigilPlane.rotation.z -= sigilSpeed;
+    sigilMat.color.lerp(mode === "brewing" ? accentTarget : (feverMode ? new THREE.Color(0xff7898) : new THREE.Color(0xe8c772)), 0.06);
+    sigilMat.opacity = mode === "brewing" ? 0.48 + brewProgress * 0.42 : (mode === "ready" ? 0.24 : 0.36);
 
-    // 待機＆蒸留中のコアと公転オーブ
-    if (coreGroup.visible) {
-      const pulse = 1 + Math.sin(t * (2.6 + brewIntensity * 9)) * (0.04 + brewIntensity * 0.08);
-      coreGroup.scale.setScalar(pulse);
-      coreGlass.rotation.y += 0.008 * spinMul;
-      corePlasma.rotation.x -= 0.02 * spinMul;
-      corePlasma.rotation.y += 0.025 * spinMul;
+    // カメラドリーイン（蒸留中に寄って、完了時に引きながらドーン！）
+    const targetZ = mode === "brewing"
+      ? (brewProgress > 0.86 ? 4.4 : 5.9 - brewProgress * 1.15)
+      : (mode === "ready" ? 4.9 : 5.9);
+    camera.position.z += (targetZ - camera.position.z) * 0.07;
+    camera.position.x = (Math.random() - 0.5) * camShake;
+    camera.position.y = 0.22 + (Math.random() - 0.5) * camShake;
+    camera.lookAt(0, 0, 0);
 
-      const orbitRadius = 1.65 - brewIntensity * 0.95;
+    // 待機＆蒸留中のオーブ螺旋収束
+    if (orbitGroup.visible) {
+      const rOrbit = mode === "brewing"
+        ? Math.max(0.02, 1.55 * Math.pow(1 - brewProgress, 1.35))
+        : 1.48;
+      const spd = mode === "brewing" ? 1.4 + brewProgress * 7.5 : 0.72;
       orbitOrbs.forEach((orb) => {
-        const ang = orb.userData.baseAngle + t * (1.1 + brewIntensity * 4.2);
+        orb.userData.baseAngle += 0.016 * spd;
+        const a = orb.userData.baseAngle;
         orb.position.set(
-          Math.cos(ang) * orbitRadius,
-          Math.sin(ang * 1.5 + orb.userData.phase) * (0.35 - brewIntensity * 0.2),
-          Math.sin(ang) * orbitRadius * 0.65
+          Math.cos(a) * rOrbit,
+          Math.sin(a * 1.4 + orb.userData.phase) * (0.28 * (rOrbit / 1.5)),
+          Math.sin(a) * rOrbit * 0.55
         );
-        orb.rotation.x += 0.04;
-        orb.rotation.y += 0.05;
       });
     }
 
-    // 完成3D標本の浮遊＆ドラッグ慣性回転
+    // 蒸留中の中心特異点グロー
+    if (mode === "brewing") {
+      const squeeze = brewProgress > 0.86 ? 1 - (brewProgress - 0.86) * 5.2 : 1;
+      const sz = (0.65 + brewProgress * 2.1) * Math.max(0.18, squeeze);
+      singSprite.scale.set(sz, sz, 1);
+      singSprite.material.color.lerp(accentTarget, 0.14);
+      singSprite.material.opacity = 0.35 + brewProgress * 0.65;
+    } else {
+      singSprite.material.opacity += (0 - singSprite.material.opacity) * 0.14;
+    }
+
+    // 衝撃リング更新
+    for (let i = shockRings.length - 1; i >= 0; i--) {
+      const sr = shockRings[i];
+      sr.age += 0.04;
+      const sc = 1 + sr.age * 11.5;
+      sr.mesh.scale.set(sc, sc, 1);
+      sr.mesh.material.opacity = Math.max(0, 0.9 * (1 - sr.age));
+      if (sr.age >= 1) {
+        scene.remove(sr.mesh);
+        disposeObject3D(sr.mesh);
+        shockRings.splice(i, 1);
+      }
+    }
+
+    // 完成3D宝石の優雅な自転＆ドラッグ慣性
     if (currentSpecimen) {
-      popScale += (1.16 - popScale) * 0.12;
+      popScale += (1.12 - popScale) * 0.13;
       specimenHolder.scale.setScalar(popScale);
-      specimenHolder.position.y = Math.sin(t * 2.1) * 0.1;
+      specimenHolder.position.y = Math.sin(t * 1.8) * 0.07;
 
       if (!dragging) {
-        velX *= 0.93;
-        velY *= 0.93;
-        userRotY += velY + 0.0085;
-        userRotX = Math.max(-1.1, Math.min(1.1, userRotX + velX));
+        vx *= 0.92;
+        vy *= 0.94;
+        ry += vy + 0.0068;
+        rx = Math.max(-1.05, Math.min(1.05, rx + vx));
       }
-      specimenHolder.rotation.y = userRotY;
-      specimenHolder.rotation.x = userRotX;
+      specimenHolder.rotation.set(rx, ry, 0);
 
       currentSpecimen.traverse((child) => {
         if (child.userData && child.userData.spin) {
-          child.rotation.z += 0.01 * child.userData.spin;
-          child.rotation.y += 0.008 * child.userData.spin;
+          child.rotation.z += 0.009 * child.userData.spin;
+          child.rotation.y += 0.007 * child.userData.spin;
         }
       });
     }
 
-    renderer.render(scene, camera);
+    composer.render();
   }
   animate();
 
-  return { setSlots, setBrewing, showSpecimen, clearSpecimen, resize };
+  return {
+    setSlots,
+    setBrewing,
+    setBrewProgress,
+    pulseResonance,
+    triggerRevealFlash,
+    showSpecimen,
+    clearSpecimen,
+    setFever,
+    resize,
+  };
 }
 
 function createDummyStage3D() {
-  return { setSlots() {}, setBrewing() {}, showSpecimen() {}, clearSpecimen() {}, resize() {} };
+  return {
+    setSlots() {}, setBrewing() {}, setBrewProgress() {}, pulseResonance() {},
+    triggerRevealFlash() {}, showSpecimen() {}, clearSpecimen() {}, setFever() {}, resize() {},
+  };
 }
 
 // =========================================================
-// 3. 詳細モーダル用 3D ビューア（単一WebGLコンテキスト再利用）
+// 5. 詳細モーダル用 3D ハイジュエリービューア（Bloom付き再利用）
 // =========================================================
 let detailEngine = null;
 
@@ -724,27 +1196,36 @@ export function mountDetail3D(containerEl, itemId, mutation = null, unknown = fa
   try {
     if (!detailEngine) {
       const canvas = document.createElement("canvas");
-      const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.3;
+      renderer.toneMappingExposure = 1.18;
 
       const scene = new THREE.Scene();
-      scene.environment = buildEnvironmentTexture(renderer);
-      const camera = new THREE.PerspectiveCamera(36, 2, 0.1, 50);
-      camera.position.set(0, 0.2, 4.7);
+      scene.background = new THREE.Color(0x060811);
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      pmrem.dispose();
 
-      const amb = new THREE.AmbientLight(0x8fa2d6, 0.7);
-      const p1 = new THREE.PointLight(0xfff2cc, 32, 18);
+      const camera = new THREE.PerspectiveCamera(35, 2, 0.1, 50);
+      camera.position.set(0, 0.18, 4.5);
+
+      const composer = new EffectComposer(renderer);
+      composer.addPass(new RenderPass(scene, camera));
+      const bloom = new UnrealBloomPass(new THREE.Vector2(320, 210), 0.52, 0.5, 0.72);
+      composer.addPass(bloom);
+      composer.addPass(new OutputPass());
+
+      const p1 = new THREE.PointLight(0xfff4d8, 28, 18);
       p1.position.set(3, 4, 4);
-      const p2 = new THREE.PointLight(0x88ccff, 22, 18);
+      const p2 = new THREE.PointLight(0x88c8ff, 20, 18);
       p2.position.set(-3.5, -1, 2);
-      scene.add(amb, p1, p2);
+      scene.add(p1, p2);
 
       const holder = new THREE.Group();
       scene.add(holder);
 
-      let dragging = false, lx = 0, ly = 0, rx = 0.2, ry = 0, vx = 0, vy = 0;
+      let dragging = false, lx = 0, ly = 0, rx = 0.18, ry = 0, vx = 0, vy = 0;
       canvas.addEventListener("pointerdown", (e) => {
         dragging = true; lx = e.clientX; ly = e.clientY;
         canvas.setPointerCapture?.(e.pointerId);
@@ -754,22 +1235,25 @@ export function mountDetail3D(containerEl, itemId, mutation = null, unknown = fa
         const dx = e.clientX - lx, dy = e.clientY - ly;
         lx = e.clientX; ly = e.clientY;
         vy = dx * 0.013; vx = dy * 0.013;
-        ry += vy; rx = Math.max(-1.1, Math.min(1.1, rx + vx));
+        ry += vy; rx = Math.max(-1.05, Math.min(1.05, rx + vx));
       });
       window.addEventListener("pointerup", () => { dragging = false; });
 
-      detailEngine = { canvas, renderer, scene, camera, holder, mesh: null, active: false, resetRot() { rx = 0.18; ry = 0; vx = 0; vy = 0; } };
+      detailEngine = {
+        canvas, renderer, composer, bloom, scene, camera, holder, mesh: null, active: false,
+        resetRot() { rx = 0.18; ry = 0.2; vx = 0; vy = 0.03; },
+      };
 
       let t = 0;
       const tick = () => {
         requestAnimationFrame(tick);
         if (!detailEngine.active || !detailEngine.mesh) return;
         t += 0.016;
-        if (!dragging) { vx *= 0.93; vy *= 0.93; ry += vy + 0.01; rx = Math.max(-1.1, Math.min(1.1, rx + vx)); }
+        if (!dragging) { vx *= 0.92; vy *= 0.94; ry += vy + 0.008; rx = Math.max(-1.05, Math.min(1.05, rx + vx)); }
         holder.rotation.set(rx, ry, 0);
-        holder.position.y = Math.sin(t * 2.2) * 0.07;
-        detailEngine.mesh.traverse((c) => { if (c.userData?.spin) c.rotation.z += 0.01 * c.userData.spin; });
-        renderer.render(scene, camera);
+        holder.position.y = Math.sin(t * 1.9) * 0.05;
+        detailEngine.mesh.traverse((c) => { if (c.userData?.spin) c.rotation.z += 0.009 * c.userData.spin; });
+        composer.render();
       };
       tick();
     }
@@ -786,12 +1270,14 @@ export function mountDetail3D(containerEl, itemId, mutation = null, unknown = fa
     containerEl.innerHTML = "";
     containerEl.appendChild(detailEngine.canvas);
     const w = containerEl.clientWidth || 320;
-    const h = containerEl.clientHeight || 196;
+    const h = containerEl.clientHeight || 210;
     detailEngine.renderer.setSize(w, h, false);
+    detailEngine.composer.setSize(w, h);
+    detailEngine.bloom.setSize(w, h);
     detailEngine.camera.aspect = w / h;
     detailEngine.camera.updateProjectionMatrix();
   } catch {
-    containerEl.innerHTML = `<img src="${getItemThumbURL(itemId, { mutation, unknown })}" alt="" style="width:128px;height:128px;margin:auto;display:block;" />`;
+    containerEl.innerHTML = `<img src="${getItemThumbURL(itemId, { mutation, unknown })}" alt="" style="width:128px;height:128px;margin:40px auto;display:block;" />`;
   }
 }
 
@@ -800,7 +1286,7 @@ export function stopDetail3D() {
 }
 
 // =========================================================
-// 4. 高精細2D Canvas 多面体ファセットサムネイル（キャッシュ付き）
+// 6. 洗練された一覧サムネイル描画（宝石ファセット＆アンティーク紋章）
 // =========================================================
 const thumbCache = new Map();
 
@@ -815,187 +1301,201 @@ export function getItemThumbURL(itemId, opts = {}) {
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext("2d");
-
   if (!it) return "";
 
-  const c1 = unknown ? "#293148" : it.c1;
-  const c2 = unknown ? "#0e1322" : it.c2;
-  const glow = unknown ? "#1a2236" : (it.glow || it.c1);
   const cx = size / 2;
   const cy = size / 2;
+  const c1 = unknown ? "#283047" : it.c1;
+  const c2 = unknown ? "#0b0e18" : it.c2;
+  const glow = unknown ? "#182034" : (it.glow || it.c1);
 
-  // 背後オーラ（加算発光）
+  // 静謐な背後スポットライト
   if (!unknown) {
-    const aura = ctx.createRadialGradient(cx, cy, 4, cx, cy, 56);
-    aura.addColorStop(0, glow + "77");
-    aura.addColorStop(0.55, glow + "22");
+    const aura = ctx.createRadialGradient(cx, cy, 2, cx, cy, 56);
+    aura.addColorStop(0, glow + "66");
+    aura.addColorStop(0.5, glow + "1c");
     aura.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = aura;
     ctx.fillRect(0, 0, size, size);
   }
 
-  // 多面体ファセット描画ヘルパー
-  const drawFacetPoly = (pts, baseGrad) => {
+  const drawSparkle = (x, y, r) => {
+    if (unknown) return;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.fillStyle = "#ffffff";
     ctx.beginPath();
-    pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+    ctx.moveTo(x, y - r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.quadraticCurveTo(x, y, x, y + r);
+    ctx.quadraticCurveTo(x, y, x - r, y);
+    ctx.quadraticCurveTo(x, y, x, y - r);
+    ctx.fill();
+    ctx.restore();
+  };
+
+  const drawCutFacet = (outerPts, innerPts) => {
+    const g = ctx.createLinearGradient(22, 16, 108, 112);
+    g.addColorStop(0, unknown ? "#303954" : "#ffffff");
+    g.addColorStop(0.24, c1);
+    g.addColorStop(1, c2);
+
+    ctx.beginPath();
+    outerPts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
     ctx.closePath();
-    ctx.fillStyle = baseGrad;
+    ctx.fillStyle = g;
     ctx.fill();
 
-    // 中心点から各辺へ分割三角形ファセットを張って立体陰影をつける
-    for (let i = 0; i < pts.length; i++) {
-      const [x1, y1] = pts[i];
-      const [x2, y2] = pts[(i + 1) % pts.length];
+    // 各ベゼル面を明暗交互に塗って宝石の立体カット感を出す
+    for (let i = 0; i < outerPts.length; i++) {
+      const ni = (i + 1) % outerPts.length;
       ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(x1, y1);
-      ctx.lineTo(x2, y2);
+      ctx.moveTo(outerPts[i][0], outerPts[i][1]);
+      ctx.lineTo(outerPts[ni][0], outerPts[ni][1]);
+      ctx.lineTo(innerPts[ni][0], innerPts[ni][1]);
+      ctx.lineTo(innerPts[i][0], innerPts[i][1]);
       ctx.closePath();
-      const shade = i % 2 === 0 ? "rgba(255,255,255,0.16)" : "rgba(0,0,0,0.18)";
-      ctx.fillStyle = unknown ? "rgba(255,255,255,0.03)" : shade;
+      ctx.fillStyle = unknown
+        ? "rgba(255,255,255,0.03)"
+        : i % 2 === 0 ? "rgba(255,255,255,0.22)" : "rgba(0,0,0,0.24)";
       ctx.fill();
     }
 
-    ctx.strokeStyle = unknown ? "rgba(255,255,255,0.16)" : "rgba(255,248,230,0.68)";
-    ctx.lineWidth = 1.6;
+    // テーブル面ハイライト
+    ctx.beginPath();
+    innerPts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+    ctx.closePath();
+    ctx.fillStyle = unknown ? "rgba(255,255,255,0.04)" : "rgba(255,255,255,0.28)";
+    ctx.fill();
+
+    ctx.strokeStyle = unknown ? "rgba(255,255,255,0.14)" : "rgba(255,248,230,0.55)";
+    ctx.lineWidth = 1.1;
     ctx.stroke();
   };
 
-  const grad = ctx.createLinearGradient(22, 18, 106, 110);
-  grad.addColorStop(0, "#ffffff");
-  grad.addColorStop(0.22, c1);
-  grad.addColorStop(1, c2);
-
-  const rGrad = ctx.createRadialGradient(cx - 14, cy - 16, 4, cx, cy, 48);
-  rGrad.addColorStop(0, unknown ? "#343d58" : "#ffffff");
-  rGrad.addColorStop(0.32, c1);
-  rGrad.addColorStop(1, c2);
-
   const s = it.shape;
   ctx.save();
-  if (s === "crystal" || s === "stone") {
-    const pts = s === "stone"
-      ? [[cx, 14], [102, 42], [94, 92], [cx, 114], [34, 92], [26, 42]]
-      : [[cx, 12], [92, 44], [84, 110], [44, 110], [36, 44]];
-    drawFacetPoly(pts, grad);
-    if (!unknown) {
-      // 内部カット輝線
-      ctx.beginPath();
-      ctx.moveTo(cx, 32); ctx.lineTo(78, 56); ctx.lineTo(cx, 94); ctx.lineTo(50, 56); ctx.closePath();
-      ctx.fillStyle = "rgba(255,255,255,0.22)";
-      ctx.fill();
+  if (s === "stone") {
+    // 8角ブリリアントカット上面図
+    const outer = [], inner = [];
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 - Math.PI / 8;
+      outer.push([cx + Math.cos(a) * 44, cy + Math.sin(a) * 44]);
+      inner.push([cx + Math.cos(a) * 23, cy + Math.sin(a) * 23]);
     }
-  } else if (s === "prism") {
-    drawFacetPoly([[cx, 16], [108, 102], [20, 102]], grad);
-  } else if (s === "ingot") {
-    drawFacetPoly([[34, 42], [94, 42], [110, 88], [18, 88]], grad);
-  } else if (s === "salt") {
-    drawFacetPoly([[cx, 18], [102, 44], [102, 86], [cx, 110], [26, 86], [26, 44]], grad);
-  } else if (s === "orb" || s === "cosmos" || s === "egg") {
+    drawCutFacet(outer, inner);
+    drawSparkle(cx - 12, cy - 14, 11);
+  } else if (s === "crystal") {
+    // 3本クラスター六角柱
+    const drawSpire = (ox, oy, w, h, rot) => {
+      ctx.save();
+      ctx.translate(ox, oy);
+      ctx.rotate(rot);
+      const out = [[0, -h], [w, -h * 0.58], [w * 0.85, 0], [-w * 0.85, 0], [-w, -h * 0.58]];
+      const inn = [[0, -h * 0.78], [w * 0.42, -h * 0.52], [w * 0.35, -h * 0.12], [-w * 0.35, -h * 0.12], [-w * 0.42, -h * 0.52]];
+      drawCutFacet(out, inn);
+      ctx.restore();
+    };
+    drawSpire(cx - 18, cy + 40, 14, 58, -0.35);
+    drawSpire(cx + 20, cy + 40, 13, 52, 0.38);
+    drawSpire(cx, cy + 44, 19, 86, 0.02);
+    drawSparkle(cx + 2, cy - 26, 9);
+  } else if (s === "prism" || s === "amber" || s === "salt") {
+    // エメラルド・ステップカット
+    const out = [[34, 18], [94, 18], [108, 34], [108, 94], [94, 110], [34, 110], [20, 94], [20, 34]];
+    const inn = [[46, 36], [82, 36], [88, 44], [88, 84], [82, 92], [46, 92], [40, 84], [40, 44]];
+    drawCutFacet(out, inn);
+    drawSparkle(cx - 14, cy - 18, 10);
+  } else if (s === "cosmos" || s === "egg" || s === "orb") {
+    const rg = ctx.createRadialGradient(cx - 14, cy - 16, 4, cx, cy, 44);
+    rg.addColorStop(0, unknown ? "#343e5a" : "#ffffff");
+    rg.addColorStop(0.28, c1);
+    rg.addColorStop(1, c2);
     ctx.beginPath();
-    if (s === "egg") ctx.ellipse(cx, cy + 2, 34, 46, 0, 0, Math.PI * 2);
-    else ctx.arc(cx, cy, 40, 0, Math.PI * 2);
-    ctx.fillStyle = rGrad;
+    if (s === "egg") ctx.ellipse(cx, cy + 2, 32, 44, 0, 0, Math.PI * 2);
+    else ctx.arc(cx, cy, 38, 0, Math.PI * 2);
+    ctx.fillStyle = rg;
     ctx.fill();
-    ctx.strokeStyle = unknown ? "rgba(255,255,255,0.16)" : "rgba(255,245,215,0.72)";
-    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = unknown ? "rgba(255,255,255,0.14)" : "rgba(247,230,178,0.68)";
+    ctx.lineWidth = 1.3;
     ctx.stroke();
 
     if ((s === "cosmos" || s === "egg") && !unknown) {
-      ctx.strokeStyle = "#f5df98";
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = "rgba(247, 230, 178, 0.82)";
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.ellipse(cx, cy, 52, 16, -0.4, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy, 52, 15, -0.38, 0, Math.PI * 2);
       ctx.stroke();
-      if (s === "egg") {
-        ctx.fillStyle = "#ff3b62";
-        ctx.beginPath();
-        ctx.moveTo(cx, cy - 16); ctx.lineTo(cx + 11, cy); ctx.lineTo(cx, cy + 16); ctx.lineTo(cx - 11, cy); ctx.closePath();
-        ctx.fill();
-      }
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 46, 12, 0.42, 0, Math.PI * 2);
+      ctx.stroke();
+      drawSparkle(cx, cy, s === "egg" ? 13 : 9);
     }
   } else if (s === "bottle" || s === "vial") {
-    // ガラス瓶シルエット＋内部発光液
+    const rg = ctx.createRadialGradient(cx - 10, cy + 4, 4, cx, cy + 12, 44);
+    rg.addColorStop(0, unknown ? "#303954" : "#ffffff");
+    rg.addColorStop(0.32, c1);
+    rg.addColorStop(1, c2);
     ctx.beginPath();
-    ctx.roundRect(cx - 10, 16, 20, 18, 4);
-    ctx.fillStyle = "rgba(255,255,255,0.22)";
-    ctx.fill();
-    ctx.beginPath();
-    if (s === "vial") {
-      ctx.roundRect(cx - 22, 34, 44, 76, 18);
-    } else {
-      ctx.moveTo(cx - 11, 34);
-      ctx.bezierCurveTo(cx - 48, 56, cx - 44, 108, cx, 110);
-      ctx.bezierCurveTo(cx + 44, 108, cx + 48, 56, cx + 11, 34);
+    if (s === "vial") ctx.roundRect(cx - 20, 36, 40, 74, 16);
+    else {
+      ctx.moveTo(cx - 10, 34);
+      ctx.bezierCurveTo(cx - 46, 56, cx - 42, 108, cx, 110);
+      ctx.bezierCurveTo(cx + 42, 108, cx + 46, 56, cx + 10, 34);
       ctx.closePath();
     }
-    ctx.fillStyle = rGrad;
+    ctx.fillStyle = rg;
     ctx.fill();
-    ctx.strokeStyle = unknown ? "rgba(255,255,255,0.16)" : "rgba(255,248,230,0.68)";
-    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = unknown ? "rgba(255,255,255,0.14)" : "rgba(255,248,230,0.58)";
+    ctx.lineWidth = 1.3;
     ctx.stroke();
+    // 黄金の栓
+    ctx.fillStyle = unknown ? "#2c344a" : "#e8c772";
+    ctx.beginPath();
+    ctx.moveTo(cx, 12); ctx.lineTo(cx + 10, 24); ctx.lineTo(cx, 34); ctx.lineTo(cx - 10, 24); ctx.closePath();
+    ctx.fill();
+    drawSparkle(cx - 10, cy + 2, 8);
   } else if (s === "gear") {
-    ctx.strokeStyle = unknown ? "#2a334a" : c1;
-    ctx.lineWidth = 13;
-    ctx.setLineDash([12, 7]);
-    ctx.beginPath();
-    ctx.arc(cx, cy, 36, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.strokeStyle = unknown ? "#2a3248" : c1;
+    ctx.lineWidth = 10;
+    ctx.setLineDash([10, 6]);
+    ctx.beginPath(); ctx.arc(cx, cy, 34, 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([]);
-    ctx.beginPath();
-    ctx.arc(cx, cy, 26, 0, Math.PI * 2);
-    ctx.fillStyle = grad;
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(cx, cy, 11, 0, Math.PI * 2);
-    ctx.fillStyle = "#080c17";
-    ctx.fill();
-  } else if (s === "crown") {
-    drawFacetPoly([[22, 92], [26, 40], [48, 64], [cx, 26], [80, 64], [102, 40], [106, 92]], grad);
-  } else if (s === "mirror") {
-    ctx.beginPath();
-    ctx.ellipse(cx, cy - 8, 30, 36, 0, 0, Math.PI * 2);
-    ctx.fillStyle = rGrad;
-    ctx.fill();
-    ctx.strokeStyle = unknown ? "#343d58" : "#e6c365";
-    ctx.lineWidth = 4;
-    ctx.stroke();
-    ctx.fillStyle = unknown ? "#343d58" : "#d4af37";
-    ctx.fillRect(cx - 5, cy + 28, 10, 22);
-  } else if (s === "wax") {
-    ctx.beginPath();
-    ctx.roundRect(cx - 24, 44, 48, 64, 10);
-    ctx.fillStyle = grad;
-    ctx.fill();
-    ctx.beginPath();
-    ctx.moveTo(cx, 14); ctx.quadraticCurveTo(cx + 12, 34, cx, 42); ctx.quadraticCurveTo(cx - 12, 34, cx, 14);
-    ctx.fillStyle = unknown ? "#2c344a" : "#ffe896";
-    ctx.fill();
-  } else if (s === "herb" || s === "petal") {
-    drawFacetPoly([[cx, 16], [96, 54], [cx, 110], [32, 54]], rGrad);
+    ctx.strokeStyle = unknown ? "#343e5a" : "#e8c772";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, cy, 24, 0, Math.PI * 2); ctx.stroke();
+    drawSparkle(cx, cy, 9);
+  } else if (s === "ingot" || s === "crown" || s === "mirror") {
+    const out = s === "ingot"
+      ? [[24, 48], [104, 48], [112, 86], [16, 86]]
+      : [[26, 92], [30, 40], [50, 60], [cx, 24], [78, 60], [98, 40], [102, 92]];
+    const inn = s === "ingot"
+      ? [[36, 56], [92, 56], [96, 76], [32, 76]]
+      : [[40, 82], [44, 58], [cx, 44], [84, 58], [88, 82], [64, 82], [48, 82]];
+    drawCutFacet(out, inn);
+    drawSparkle(cx, cy - 10, 9);
   } else {
-    // amber / powder / ash
-    drawFacetPoly([[cx, 24], [104, 78], [86, 104], [42, 104], [24, 78]], rGrad);
+    // 基礎素材：洗練された菱形アルケミー・エンブレム（安っぽいベタ塗り廃止）
+    const out = [[cx, 18], [104, cy], [cx, 110], [24, cy]];
+    const inn = [[cx, 38], [84, cy], [cx, 90], [44, cy]];
+    drawCutFacet(out, inn);
+    ctx.strokeStyle = unknown ? "rgba(255,255,255,0.12)" : "rgba(232,202,126,0.5)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 48, 0, Math.PI * 2);
+    ctx.stroke();
+    drawSparkle(cx, cy - 16, 7);
   }
 
-  // 加算ハイライト閃光＆変異リング
-  if (!unknown) {
-    ctx.globalCompositeOperation = "lighter";
-    const sp = ctx.createRadialGradient(cx - 14, cy - 18, 1, cx - 14, cy - 18, 22);
-    sp.addColorStop(0, "rgba(255,255,255,0.75)");
-    sp.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.fillStyle = sp;
-    ctx.fillRect(0, 0, size, size);
-
-    if (mutation) {
-      ctx.strokeStyle = mutation === "aurora" ? "#8ef2ff" : "#ffe699";
-      ctx.lineWidth = 2;
-      ctx.setLineDash([6, 5]);
-      ctx.beginPath();
-      ctx.arc(cx, cy, 56, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
+  // 変異の極細オーラリング
+  if (!unknown && mutation) {
+    ctx.strokeStyle = mutation === "aurora" ? "rgba(146, 244, 255, 0.85)" : "rgba(247, 230, 178, 0.85)";
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, 56, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
   }
   ctx.restore();
 
@@ -1005,7 +1505,7 @@ export function getItemThumbURL(itemId, opts = {}) {
 }
 
 export function renderItemThumbHTML(itemId, opts = {}) {
-  const size = opts.size || 56;
+  const size = opts.size || 48;
   const src = getItemThumbURL(itemId, opts);
   return `<img src="${src}" width="${size}" height="${size}" alt="" loading="lazy" />`;
 }
