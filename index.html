@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700&family=Shippori+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=6" />
+  <link rel="stylesheet" href="./style.css?v=7" />
   <script type="importmap">
   {
     "imports": {
@@ -41,7 +41,7 @@
 
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <div class="app-shell">
+  <div id="app-shell" class="app-shell">
     <!-- ヘッダー -->
     <header class="top-header">
       <div class="brand">
@@ -90,27 +90,29 @@
 
       <!-- ================= TAB 1: 調合 ================= -->
       <section id="tab-atelier" class="tab-panel active">
-        <!-- 3D WebGL ステージ（黒曜スラグ割り＆完成3D結晶） -->
+        <!-- 3D WebGL 工房ステージ（奥の展示棚＋手前の錬成陣） -->
         <div id="alchemy-stage" class="alchemy-stage state-idle">
           <canvas id="stage-3d-canvas" class="stage-3d-canvas"></canvas>
 
           <div class="stage-hud">
-            <span id="stage-phase-badge" class="phase-label">待機</span>
-            <span id="stage-whisper" class="stage-whisper">原液を3滴垂らして調合</span>
+            <span id="stage-phase-badge" class="phase-label">工房待機</span>
+            <span id="stage-whisper" class="stage-whisper">今夜の仕入れから3つ選択</span>
           </div>
 
           <div id="stage-drag-hint" class="stage-drag-hint hidden">ドラッグで3D標本を回転</div>
 
-          <!-- 黒曜スラグ割りHUD -->
-          <div id="slag-hud" class="slag-hud hidden">
-            <div class="slag-top-row">
-              <span id="slag-batch-badge" class="attr-pill pill-new hidden">1 / 3 個目</span>
-              <span id="slag-aura-hint" class="slag-aura-hint">静かな黒曜の塊…</span>
+          <!-- 錬金術・三重共鳴タイミング目押しHUD -->
+          <div id="timing-hud" class="timing-hud hidden">
+            <div class="timing-top-row">
+              <span id="timing-step-label" class="timing-step-label">第一共鳴 — 核の固定</span>
+              <div class="timing-marks" id="timing-marks">
+                <span class="tmark">I</span>
+                <span class="tmark">II</span>
+                <span class="tmark">III</span>
+              </div>
             </div>
-            <div class="slag-dots" id="slag-dots">
-              <span class="sdot"></span><span class="sdot"></span><span class="sdot"></span>
-            </div>
-            <div id="slag-tap-prompt" class="slag-tap-prompt">タップして殻を割る</div>
+            <div id="timing-judge-pop" class="timing-judge-pop"></div>
+            <div class="timing-hint-bar">光の輪が黄金の核と重なる瞬間にタップ！</div>
           </div>
         </div>
 
@@ -123,6 +125,7 @@
               </div>
               <div class="appraisal-title-col">
                 <div class="appraisal-tags">
+                  <span id="res-tier-pill" class="attr-pill">T1</span>
                   <span id="res-variant-pill" class="attr-pill pill-var hidden">黄金脈</span>
                   <span id="res-size-pill" class="attr-pill pill-vec hidden">特大</span>
                   <span id="res-new-pill" class="attr-pill pill-new hidden">初発見</span>
@@ -132,10 +135,11 @@
             </div>
             <div class="appraisal-right">
               <div id="res-price" class="res-price">120 G</div>
-              <div id="res-meta-line" class="res-meta-line">12.4 ct ・ 純度 78%</div>
+              <div id="res-meta-line" class="res-meta-line">12.4 ct ・ 共鳴 7/9</div>
             </div>
           </div>
 
+          <div id="res-downgrade-note" class="res-downgrade-note hidden"></div>
           <div id="res-hint-whisper" class="res-hint-whisper hidden"></div>
           <p id="res-desc" class="res-desc"></p>
 
@@ -145,9 +149,8 @@
           </div>
         </div>
 
-        <!-- 3滴ブレンド＆6本原液ボトル（待機中） -->
+        <!-- 3スロット＋特性つきドラフト仕入れトレイ -->
         <div id="synthesis-controls" class="synthesis-controls">
-          <!-- 3滴スロット -->
           <div class="drops-row">
             <button id="drop-slot-0" class="drop-slot" data-drop="0">
               <span class="drop-idx">I</span>
@@ -163,54 +166,51 @@
             </button>
           </div>
 
-          <!-- 調合実行バー -->
+          <!-- 発動中の素材特性まとめ -->
+          <div id="active-mods-bar" class="active-mods-bar hidden"></div>
+
           <div class="action-bar">
             <button id="btn-brew" class="btn btn-alchemy" disabled>
-              <span id="btn-brew-text">調合して殻を精製</span>
+              <span id="btn-brew-text">錬成陣を起動する</span>
               <span id="btn-brew-cost" class="brew-cost-tag"></span>
             </button>
-            <button id="btn-batch-toggle" class="btn-dark-sm hidden" title="同時生成数切替">×1</button>
-            <button id="btn-repeat" class="btn-dark-sm" title="前回の3滴">前回</button>
-            <button id="btn-clear" class="btn-dark-sm" title="クリア">解除</button>
+            <button id="btn-reroll-draft" class="btn-dark-sm" title="仕入れ直し">仕入直し (25G)</button>
+            <button id="btn-clear" class="btn-dark-sm" title="選択解除">解除</button>
           </div>
 
-          <!-- 金欠時の救済バナー -->
           <div id="rescue-bar" class="rescue-bar hidden">
             <span>金貨が不足しています</span>
             <button id="btn-rescue" class="btn-dark-sm btn-forage">夜露を売る (+80G)</button>
           </div>
 
-          <!-- 6本原液ボトル（タップで1滴追加・重複OK） -->
+          <!-- ドラフト原液トレイ（毎回5本ランダム入荷＋特性つき） -->
           <div class="essence-panel">
             <div class="essence-head">
-              <span class="essence-title">原液ボトル（3滴選ぶ・重複OK）</span>
-              <span class="essence-sub">タップで投入</span>
+              <span class="essence-title">今夜の入荷原液（5本から3本選ぶ）</span>
+              <span class="essence-sub">特性を組み合わせて上位を狙う</span>
             </div>
-            <div id="essence-grid" class="essence-grid"></div>
+            <div id="draft-grid" class="draft-grid"></div>
           </div>
         </div>
       </section>
 
       <!-- ================= TAB 2: 図鑑＆特別展示 ================= -->
       <section id="tab-grimoire" class="tab-panel">
-        <!-- 特別展示（額縁3スロット＋工房シナジー） -->
         <div class="showcase-panel">
           <div class="showcase-head">
             <span class="showcase-en">WUNDERKAMMER</span>
-            <span class="showcase-jp">特別展示（工房シナジー発動）</span>
+            <span class="showcase-jp">特別展示（工房の奥棚にも飾られます）</span>
           </div>
           <div id="showcase-row" class="showcase-row"></div>
           <div id="synergy-bar" class="synergy-bar"></div>
         </div>
 
-        <!-- 9つの傑作（3×3 グランド・グリモワール） -->
         <div class="section-head-bar">
           <span>九大傑作グリモワール（9種）</span>
-          <span class="section-sub-note">タップでヒント＆変異記録</span>
+          <span class="section-sub-note">Tier 2〜3は高共鳴精度が必要</span>
         </div>
         <div id="grimoire-grid" class="grimoire-3x3"></div>
 
-        <!-- 収蔵標本棚 -->
         <div class="cabinet-toolbar">
           <div class="cabinet-count">
             標本棚 <strong id="cabinet-used">0</strong> / <span id="cabinet-max">30</span>
@@ -233,25 +233,25 @@
         <div class="section-intro">
           <div class="panel-title-en">ATELIER WORKSHOP</div>
           <div class="panel-title-jp">原液の解放と炉の強化</div>
-          <p class="panel-lead">新しい原液ボトルを解放するほど上位の傑作へ到達でき、炉を磨くほど色違い変異や特大カラットが出やすくなります。</p>
+          <p class="panel-lead">新しい原液を解放するとドラフトに入荷するようになり、上位の傑作へ挑めるようになります。</p>
         </div>
 
         <div class="section-head-bar">
           <span>原液ボトルの解放</span>
-          <span class="section-sub-note">全6本</span>
+          <span class="section-sub-note">全6種</span>
         </div>
         <div id="unlock-essence-list" class="market-list"></div>
 
         <div class="section-head-bar" style="margin-top:16px;">
           <span>炉と機材の改装</span>
-          <span class="section-sub-note">レア率・同時割り</span>
+          <span class="section-sub-note">特性率・レア変異</span>
         </div>
         <div id="upgrade-list" class="market-list"></div>
       </section>
 
     </main>
 
-    <!-- 下部ナビゲーション（スッキリ3タブ） -->
+    <!-- 下部ナビ（3タブ） -->
     <nav class="bottom-nav" aria-label="メインナビゲーション">
       <button class="nav-btn active" data-tab="atelier">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
@@ -305,7 +305,7 @@
     </div>
   </div>
 
-  <script src="./data.js?v=6"></script>
-  <script type="module" src="./app.js?v=6"></script>
+  <script src="./data.js?v=7"></script>
+  <script type="module" src="./app.js?v=7"></script>
 </body>
 </html>
