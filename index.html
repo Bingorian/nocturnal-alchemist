@@ -19,32 +19,30 @@
   </script>
 </head>
 <body>
-  <!-- 背景パーティクル＆衝撃波オーバーレイ -->
   <canvas id="fx-canvas" aria-hidden="true"></canvas>
   <div class="bg-atmosphere" aria-hidden="true"></div>
 
-  <!-- スタイリッシュ確定演出：漆黒ブラックアウト（プチュン）＋白金一閃 -->
+  <!-- 確定演出：漆黒ブラックアウト＋白金一閃 -->
   <div id="blackout-overlay" class="blackout-overlay hidden" aria-hidden="true">
     <div class="blackout-slash"></div>
     <div class="blackout-flash"></div>
-    <div id="blackout-text" class="blackout-text">RESONANCE CRITICAL</div>
+    <div id="blackout-text" class="blackout-text">至高の結晶</div>
   </div>
 
-  <!-- シネマティック・カットイン（ミニマル＆タイポグラフィ特化） -->
+  <!-- ミニマル・カットイン -->
   <div id="cutin-overlay" class="cutin-overlay hidden" aria-hidden="true">
-    <div class="cutin-line top"></div>
+    <div class="cutin-line"></div>
     <div class="cutin-content">
-      <div id="cutin-sub" class="cutin-sub">MAGNUM OPUS</div>
+      <div id="cutin-sub" class="cutin-sub">大業完成</div>
       <div id="cutin-title" class="cutin-title">賢者の石</div>
     </div>
-    <div class="cutin-line bottom"></div>
+    <div class="cutin-line"></div>
   </div>
 
-  <!-- トースト通知 -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
   <div id="app-shell" class="app-shell">
-    <!-- ヘッダー：余白と極細タイポのみ -->
+    <!-- ヘッダー -->
     <header class="top-header">
       <div class="brand">
         <span class="brand-en">NOCTURNAL ALCHEMIST</span>
@@ -69,7 +67,7 @@
       </div>
     </header>
 
-    <!-- 極細ステータスライン（枠なし・ヘアライン区切り） -->
+    <!-- 極細ステータスライン -->
     <div class="meta-strip">
       <div class="meta-item">
         <span class="meta-k">ATELIER</span>
@@ -82,78 +80,88 @@
       </div>
       <div class="meta-divider"></div>
       <div id="fever-strip" class="meta-item fever-item">
-        <span id="fever-label" class="meta-k">BLOOD MOON</span>
+        <span id="fever-label" class="meta-k">紅月 0%</span>
         <div class="fever-track"><div id="fever-fill" class="fever-fill"></div></div>
       </div>
     </div>
 
-    <!-- 常駐・次の目標（依頼）スリムバー -->
+    <!-- 常駐オーダーバー -->
     <div id="quest-banner" class="quest-banner">
       <div class="quest-left">
-        <span class="quest-tag">ORDER</span>
+        <span class="quest-tag">依頼</span>
         <span id="quest-text" class="quest-text">最初の調合を完了する</span>
       </div>
       <button id="quest-claim-btn" class="quest-btn" disabled>
-        <span id="quest-reward">+150 G</span>
+        <span id="quest-reward">+180 G</span>
       </button>
     </div>
 
-    <!-- メインコンテンツ -->
+    <!-- メインビュー -->
     <main class="main-view">
 
       <!-- ================= TAB 1: 調合 ================= -->
       <section id="tab-atelier" class="tab-panel active">
-        <!-- 並列フラスコ切替（ミニマルセグメント） -->
         <div id="flask-tabs" class="flask-tabs"></div>
 
-        <!-- 3D WebGL 宝石＆錬成ステージ -->
+        <!-- 3D WebGL 錬成ステージ -->
         <div id="alchemy-stage" class="alchemy-stage state-idle">
           <canvas id="stage-3d-canvas" class="stage-3d-canvas"></canvas>
 
           <div class="stage-hud">
-            <span id="stage-phase-badge" class="phase-label">STANDBY</span>
+            <span id="stage-phase-badge" class="phase-label">待機</span>
             <span id="stage-recipe-hint" class="recipe-hint">下のトレイから素材を2〜4個選択</span>
           </div>
 
-          <div id="stage-drag-hint" class="stage-drag-hint hidden">DRAG TO INSPECT</div>
+          <div id="stage-drag-hint" class="stage-drag-hint hidden">ドラッグで標本を回転</div>
 
-          <!-- 段階昇格オーバーレイ（D→C→B→A→S ぶち抜き） -->
+          <!-- 封蝋・段階昇格オーバーレイ（黒→白→金→紅） -->
           <div id="rank-break-overlay" class="rank-break-overlay hidden" aria-hidden="true">
             <div class="rank-break-ring"></div>
-            <div id="rank-break-char" class="rank-break-char">S</div>
-            <div id="rank-break-sub" class="rank-break-sub">ASCENSION</div>
+            <div id="rank-break-seal" class="wax-seal seal-lg rank-S">
+              <span id="rank-break-char">S</span>
+            </div>
+            <div id="rank-break-sub" class="rank-break-sub">昇格</div>
           </div>
 
-          <!-- 蒸留中の臨界タップ注入UI -->
-          <div id="resonance-hud" class="resonance-hud hidden">
-            <div class="resonance-prompt">
-              <span class="res-tap-ring"></span>
-              <span id="resonance-tier-label" class="res-tap-text">TAP TO RESONATE</span>
+          <!-- 止め時チキンレースHUD（蒸留中） -->
+          <div id="chicken-hud" class="chicken-hud hidden">
+            <div class="chicken-status-row">
+              <span id="chicken-phase-name" class="chicken-phase-name">黒化 — 加熱開始</span>
+              <span id="chicken-bonus-text" class="chicken-bonus-text">安全圏</span>
             </div>
-            <div class="brew-progress-track">
-              <div id="brew-progress-fill" class="brew-progress-fill"></div>
+            <div class="chicken-gauge-track">
+              <div class="cg-zone cg-black"></div>
+              <div class="cg-zone cg-white"></div>
+              <div class="cg-zone cg-gold"></div>
+              <div id="cg-crimson" class="cg-zone cg-crimson"></div>
+              <div id="cg-burst" class="cg-zone cg-burst"></div>
+              <div id="chicken-needle" class="chicken-needle"></div>
             </div>
-            <div id="brew-progress-text" class="brew-progress-text">収束中…</div>
+            <button id="btn-stop-extract" class="btn-extract">
+              火を止めて抽出する
+            </button>
           </div>
 
-          <!-- 属性ベクトルオーラ（待機中） -->
+          <!-- 属性オーラ＆不安定度HUD（待機中） -->
           <div id="vector-hud" class="vector-hud hidden">
             <div id="vector-pills" class="vector-pills"></div>
-            <div id="latent-readout" class="latent-readout"></div>
+            <div id="stability-readout" class="latent-readout"></div>
           </div>
         </div>
 
-        <!-- 鑑定結果シート（析出完了時） -->
+        <!-- 鑑定結果シート（封蝋刻印スタイル） -->
         <div id="appraisal-card" class="appraisal-sheet hidden">
           <div class="appraisal-top">
             <div class="appraisal-identity">
-              <span id="res-rank-badge" class="rank-mark rank-C">C</span>
+              <div id="res-rank-seal" class="wax-seal rank-C">
+                <span id="res-rank-badge">C</span>
+              </div>
               <div>
                 <div class="appraisal-tags">
                   <span id="res-tier-badge" class="micro-tag">T2</span>
-                  <span id="res-mode-badge" class="micro-tag tag-vec hidden">VECTOR</span>
-                  <span id="res-variant-badge" class="micro-tag tag-var hidden">VARIANT</span>
-                  <span id="res-new-badge" class="micro-tag tag-new hidden">NEW</span>
+                  <span id="res-mode-badge" class="micro-tag tag-vec hidden">深層錬成</span>
+                  <span id="res-variant-badge" class="micro-tag tag-var hidden">レア亜種</span>
+                  <span id="res-new-badge" class="micro-tag tag-new hidden">初発見</span>
                 </div>
                 <div id="res-name" class="res-name">アイテム名</div>
               </div>
@@ -177,9 +185,8 @@
           </button>
         </div>
 
-        <!-- 4スロット＋高速直置きトレイ（待機時） -->
+        <!-- 4スロット＋高速直置きトレイ -->
         <div id="synthesis-controls" class="synthesis-controls">
-          <!-- 4スロット（タップで外す・クリア可能） -->
           <div class="slots-strip-4">
             <button id="slot-btn-0" class="slot-cell" data-slot="0" aria-label="スロット1">
               <span class="slot-num">I</span>
@@ -199,17 +206,22 @@
             </button>
           </div>
 
-          <!-- 実行バー -->
+          <!-- 不安定度バー（4スロットパズルの可視化） -->
+          <div id="instability-bar-wrap" class="instability-row hidden">
+            <span class="instab-label">炉の不安定度</span>
+            <div class="instab-track"><div id="instab-fill" class="instab-fill"></div></div>
+            <span id="instab-text" class="instab-val">安定</span>
+          </div>
+
           <div class="action-bar">
             <button id="btn-synthesize" class="btn btn-alchemy" disabled>
-              <span id="btn-synthesize-text">蒸留を開始</span>
+              <span id="btn-synthesize-text">炉に火を入れる</span>
             </button>
             <button id="btn-repeat" class="btn-icon-text" title="前回の配合">前回</button>
             <button id="btn-clear-slots" class="btn-icon-text" title="クリア">解除</button>
             <button id="btn-forage-quick" class="btn-icon-text btn-forage" title="無料採取">採取</button>
           </div>
 
-          <!-- 直置き高速素材トレイ（モーダル廃止・1タップ投入） -->
           <div class="tray-panel">
             <div class="tray-header">
               <div id="tray-filter-bar" class="text-tabs">
@@ -225,21 +237,36 @@
         </div>
       </section>
 
-      <!-- ================= TAB 2: 導線（ロードマップ） ================= -->
+      <!-- ================= TAB 2: 星図（インタラクティブ導線マップ） ================= -->
       <section id="tab-roadmap" class="tab-panel">
-        <div class="panel-intro">
-          <div class="panel-title-en">ALCHEMICAL PATHWAYS</div>
-          <div class="panel-title-jp">大業への錬成導線</div>
-          <p class="panel-lead">黄金に脈動するノードは現在の所持素材で錬成できます。タップするとそのまま調合台へセットされます。</p>
+        <div class="map-header">
+          <div>
+            <div class="panel-title-en">CELESTIAL CHART</div>
+            <div class="panel-title-jp">錬成の星図</div>
+          </div>
+          <div class="map-controls">
+            <button id="btn-map-center" class="btn-icon-text" style="padding:4px 10px;">中心へ</button>
+          </div>
+        </div>
+        <p class="panel-lead" style="margin-bottom:8px;">ドラッグで移動・ピンチ/ボタンで拡大。所持素材の「1歩先」の星だけ霧が晴れます。</p>
+
+        <div class="starmap-wrap">
+          <canvas id="starmap-canvas" class="starmap-canvas"></canvas>
+          <div class="starmap-zoom-btns">
+            <button id="btn-zoom-in" aria-label="拡大">＋</button>
+            <button id="btn-zoom-out" aria-label="縮小">−</button>
+          </div>
+          <div class="starmap-legend">
+            <span><i class="lg-dot lg-found"></i>発見済</span>
+            <span><i class="lg-dot lg-ready"></i>錬成可能</span>
+            <span><i class="lg-dot lg-hint"></i>1歩先</span>
+          </div>
         </div>
 
-        <div id="roadmap-route-tabs" class="seg-bar">
-          <button class="seg-btn active" data-route="stone">賢者の石</button>
-          <button class="seg-btn" data-route="garden">天球の箱庭</button>
-          <button class="seg-btn" data-route="genesis">創世球・裏</button>
+        <!-- 選択中ノードのインスペクタ -->
+        <div id="starmap-inspector" class="starmap-inspector">
+          <div class="empty-state" style="padding:14px;">星をタップすると詳細やヒントを確認できます</div>
         </div>
-
-        <div id="roadmap-tree" class="roadmap-tree"></div>
       </section>
 
       <!-- ================= TAB 3: 市場 ================= -->
@@ -251,7 +278,7 @@
         </div>
 
         <div id="market-materials-view" class="market-subview active">
-          <p class="panel-lead">アトリエ昇格に応じて新たな基礎素材が解禁されます。仕入れ時に品質ランクが抽選されます。</p>
+          <p class="panel-lead">アトリエ昇格に応じて新たな基礎素材が解禁されます。海塩・蜜蝋・石英は炉の不安定度を抑える安定剤にもなります。</p>
           <div id="market-materials-list" class="clean-list"></div>
         </div>
 
@@ -261,7 +288,7 @@
         </div>
 
         <div id="market-upgrades-view" class="market-subview">
-          <p class="panel-lead">機材を磨くほど高ランク・レア亜種・変異の発現率が跳ね上がり、並列蒸留が解放されます。</p>
+          <p class="panel-lead">機材を磨くほど高ランク・レア亜種・変異の発現率が上がり、並列蒸留が解放されます。</p>
           <div id="market-upgrades-list" class="clean-list"></div>
         </div>
       </section>
@@ -298,14 +325,15 @@
         <div id="dex-list" class="dex-catalog"></div>
       </section>
 
-      <!-- ================= TAB 5: 標本棚 ================= -->
+      <!-- ================= TAB 5: 標本棚（展示シナジー） ================= -->
       <section id="tab-cabinet" class="tab-panel">
         <div class="showcase-gallery">
           <div class="showcase-head">
             <span class="showcase-en">WUNDERKAMMER</span>
-            <span class="showcase-jp">特別展示ケース</span>
+            <span class="showcase-jp">特別展示（工房シナジー発動）</span>
           </div>
           <div id="showcase-row" class="showcase-row"></div>
+          <div id="synergy-bar" class="synergy-bar"></div>
         </div>
 
         <div class="cabinet-toolbar">
@@ -328,7 +356,7 @@
 
     </main>
 
-    <!-- 下部ナビゲーション（専用SVGラインアイコン5枠） -->
+    <!-- 下部ナビゲーション -->
     <nav class="bottom-nav" aria-label="メインナビゲーション">
       <button class="nav-btn active" data-tab="atelier">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -344,7 +372,7 @@
           <circle cx="18" cy="18" r="2.2"/>
           <path d="M12 7.2V12m0 0L7.4 16.2M12 12l4.6 4.2"/>
         </svg>
-        <span>導線</span>
+        <span>星図</span>
       </button>
       <button class="nav-btn" data-tab="market">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
@@ -370,7 +398,7 @@
     </nav>
   </div>
 
-  <!-- モーダル：3D詳細＆標本操作 -->
+  <!-- モーダル：3D詳細 -->
   <div id="detail-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
       <button class="modal-close float-close" data-close-modal="detail-modal" aria-label="閉じる">
@@ -380,7 +408,7 @@
     </div>
   </div>
 
-  <!-- モーダル：設定・セーブ管理 -->
+  <!-- モーダル：設定 -->
   <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-header">
