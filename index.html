@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700&family=Shippori+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=5" />
+  <link rel="stylesheet" href="./style.css?v=6" />
   <script type="importmap">
   {
     "imports": {
@@ -33,7 +33,7 @@
   <div id="cutin-overlay" class="cutin-overlay hidden" aria-hidden="true">
     <div class="cutin-line"></div>
     <div class="cutin-content">
-      <div id="cutin-sub" class="cutin-sub">大業完成</div>
+      <div id="cutin-sub" class="cutin-sub">初発見</div>
       <div id="cutin-title" class="cutin-title">賢者の石</div>
     </div>
     <div class="cutin-line"></div>
@@ -41,7 +41,7 @@
 
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <div id="app-shell" class="app-shell">
+  <div class="app-shell">
     <!-- ヘッダー -->
     <header class="top-header">
       <div class="brand">
@@ -70,30 +70,19 @@
     <!-- ステータスライン -->
     <div class="meta-strip">
       <div class="meta-item">
-        <span class="meta-k">ATELIER</span>
-        <span id="stat-atelier" class="meta-v">Rank I</span>
+        <span class="meta-k">GRIMOIRE</span>
+        <span id="stat-dex" class="meta-v">0 / 9</span>
       </div>
       <div class="meta-divider"></div>
       <div class="meta-item">
-        <span class="meta-k">GRIMOIRE</span>
-        <span id="stat-dex" class="meta-v">0 / 117</span>
+        <span class="meta-k">VARIANTS</span>
+        <span id="stat-var-count" class="meta-v accent-violet">0 / 45</span>
       </div>
       <div class="meta-divider"></div>
-      <div id="fever-strip" class="meta-item fever-item">
+      <div class="meta-item fever-item">
         <span id="fever-label" class="meta-k">紅月 0%</span>
         <div class="fever-track"><div id="fever-fill" class="fever-fill"></div></div>
       </div>
-    </div>
-
-    <!-- 常駐依頼バー -->
-    <div id="quest-banner" class="quest-banner">
-      <div class="quest-left">
-        <span class="quest-tag">依頼</span>
-        <span id="quest-text" class="quest-text">最初の調合を完了する</span>
-      </div>
-      <button id="quest-claim-btn" class="quest-btn" disabled>
-        <span id="quest-reward">+180 G</span>
-      </button>
     </div>
 
     <!-- メインビュー -->
@@ -101,47 +90,27 @@
 
       <!-- ================= TAB 1: 調合 ================= -->
       <section id="tab-atelier" class="tab-panel active">
-        <div id="flask-tabs" class="flask-tabs"></div>
-
-        <!-- 3D WebGL 錬成ステージ -->
+        <!-- 3D WebGL ステージ（黒曜スラグ割り＆完成3D結晶） -->
         <div id="alchemy-stage" class="alchemy-stage state-idle">
           <canvas id="stage-3d-canvas" class="stage-3d-canvas"></canvas>
 
           <div class="stage-hud">
             <span id="stage-phase-badge" class="phase-label">待機</span>
-            <span id="stage-recipe-hint" class="recipe-hint">下のトレイから素材を2〜4個選択</span>
+            <span id="stage-whisper" class="stage-whisper">原液を3滴垂らして調合</span>
           </div>
 
           <div id="stage-drag-hint" class="stage-drag-hint hidden">ドラッグで3D標本を回転</div>
 
-          <!-- 封蝋・段階昇格オーバーレイ -->
-          <div id="rank-break-overlay" class="rank-break-overlay hidden" aria-hidden="true">
-            <div class="rank-break-ring"></div>
-            <div id="rank-break-seal" class="wax-seal seal-lg rank-S">
-              <span id="rank-break-char">S</span>
+          <!-- 黒曜スラグ割りHUD -->
+          <div id="slag-hud" class="slag-hud hidden">
+            <div class="slag-top-row">
+              <span id="slag-batch-badge" class="attr-pill pill-new hidden">1 / 3 個目</span>
+              <span id="slag-aura-hint" class="slag-aura-hint">静かな黒曜の塊…</span>
             </div>
-            <div id="rank-break-sub" class="rank-break-sub">昇格</div>
-          </div>
-
-          <!-- 往復スイートスポット抽出HUD（素材ロストなし・気持ちよく狙う） -->
-          <div id="extract-hud" class="extract-hud hidden">
-            <div class="extract-status-row">
-              <span id="extract-zone-name" class="extract-zone-name">中央の紅ゾーンで臨界抽出！</span>
-              <span id="extract-zone-bonus" class="extract-zone-bonus">外しても合成成功</span>
+            <div class="slag-dots" id="slag-dots">
+              <span class="sdot"></span><span class="sdot"></span><span class="sdot"></span>
             </div>
-            <div class="pendulum-track">
-              <div id="pz-gold" class="pz-band pz-gold"></div>
-              <div id="pz-crimson" class="pz-band pz-crimson"></div>
-              <div id="extract-needle" class="extract-needle"></div>
-            </div>
-            <button id="btn-stop-extract" class="btn-extract">
-              火を止めて抽出する
-            </button>
-          </div>
-
-          <!-- 属性オーラ（待機中） -->
-          <div id="vector-hud" class="vector-hud hidden">
-            <div id="vector-pills" class="vector-pills"></div>
+            <div id="slag-tap-prompt" class="slag-tap-prompt">タップして殻を割る</div>
           </div>
         </div>
 
@@ -154,157 +123,77 @@
               </div>
               <div class="appraisal-title-col">
                 <div class="appraisal-tags">
-                  <span id="res-tier-badge" class="attr-pill">T2</span>
-                  <span id="res-mode-badge" class="attr-pill pill-vec hidden">深層錬成</span>
-                  <span id="res-variant-badge" class="attr-pill pill-var hidden">レア亜種</span>
-                  <span id="res-new-badge" class="attr-pill pill-new hidden">初発見</span>
+                  <span id="res-variant-pill" class="attr-pill pill-var hidden">黄金脈</span>
+                  <span id="res-size-pill" class="attr-pill pill-vec hidden">特大</span>
+                  <span id="res-new-pill" class="attr-pill pill-new hidden">初発見</span>
                 </div>
-                <div id="res-name" class="res-name">アイテム名</div>
+                <div id="res-name" class="res-name">紫水晶の群晶</div>
               </div>
             </div>
             <div class="appraisal-right">
               <div id="res-price" class="res-price">120 G</div>
-              <div id="res-purity" class="res-purity">純度 72.4%</div>
+              <div id="res-meta-line" class="res-meta-line">12.4 ct ・ 純度 78%</div>
             </div>
           </div>
 
-          <div id="res-mutation" class="res-mutation hidden"></div>
+          <div id="res-hint-whisper" class="res-hint-whisper hidden"></div>
           <p id="res-desc" class="res-desc"></p>
 
           <div class="appraisal-actions">
             <button id="btn-keep" class="btn btn-gold-solid">標本棚へ収める</button>
             <button id="btn-sell-now" class="btn btn-dark-gold">即売却</button>
           </div>
-          <button id="btn-sublimate" class="btn btn-sublimate">
-            <span class="sublimate-title">再蒸留 — 昇華に賭ける（任意）</span>
-            <span id="sublimate-odds" class="sublimate-odds">成功 62%：ランク＆変異率上昇 ／ 失敗：灰に転落</span>
-          </button>
         </div>
 
-        <!-- 4スロット＋高速直置きトレイ -->
+        <!-- 3滴ブレンド＆6本原液ボトル（待機中） -->
         <div id="synthesis-controls" class="synthesis-controls">
-          <div class="slots-strip-4">
-            <button id="slot-btn-0" class="slot-cell" data-slot="0" aria-label="スロット1">
-              <span class="slot-num">I</span>
-              <div id="slot-content-0" class="slot-empty"></div>
+          <!-- 3滴スロット -->
+          <div class="drops-row">
+            <button id="drop-slot-0" class="drop-slot" data-drop="0">
+              <span class="drop-idx">I</span>
+              <div class="drop-inner" id="drop-inner-0"></div>
             </button>
-            <button id="slot-btn-1" class="slot-cell" data-slot="1" aria-label="スロット2">
-              <span class="slot-num">II</span>
-              <div id="slot-content-1" class="slot-empty"></div>
+            <button id="drop-slot-1" class="drop-slot" data-drop="1">
+              <span class="drop-idx">II</span>
+              <div class="drop-inner" id="drop-inner-1"></div>
             </button>
-            <button id="slot-btn-2" class="slot-cell optional" data-slot="2" aria-label="スロット3">
-              <span class="slot-num">III 触媒</span>
-              <div id="slot-content-2" class="slot-empty"></div>
-            </button>
-            <button id="slot-btn-3" class="slot-cell optional" data-slot="3" aria-label="スロット4">
-              <span class="slot-num">IV 触媒</span>
-              <div id="slot-content-3" class="slot-empty"></div>
+            <button id="drop-slot-2" class="drop-slot" data-drop="2">
+              <span class="drop-idx">III</span>
+              <div class="drop-inner" id="drop-inner-2"></div>
             </button>
           </div>
 
-          <!-- 分かりやすいボーナス内訳バー -->
-          <div id="bonus-preview-bar" class="bonus-preview-bar hidden"></div>
-
+          <!-- 調合実行バー -->
           <div class="action-bar">
-            <button id="btn-synthesize" class="btn btn-alchemy" disabled>
-              <span id="btn-synthesize-text">炉に火を入れる</span>
+            <button id="btn-brew" class="btn btn-alchemy" disabled>
+              <span id="btn-brew-text">調合して殻を精製</span>
+              <span id="btn-brew-cost" class="brew-cost-tag"></span>
             </button>
-            <button id="btn-repeat" class="btn-dark-sm" title="前回の配合">前回</button>
-            <button id="btn-clear-slots" class="btn-dark-sm" title="クリア">解除</button>
-            <button id="btn-forage-quick" class="btn-dark-sm btn-forage" title="無料採取">採取</button>
+            <button id="btn-batch-toggle" class="btn-dark-sm hidden" title="同時生成数切替">×1</button>
+            <button id="btn-repeat" class="btn-dark-sm" title="前回の3滴">前回</button>
+            <button id="btn-clear" class="btn-dark-sm" title="クリア">解除</button>
           </div>
 
-          <div class="tray-card">
-            <div class="tray-header">
-              <div id="tray-filter-bar" class="pill-tabs">
-                <button class="pill-tab active" data-tray-filter="all">すべて</button>
-                <button class="pill-tab" data-tray-filter="base">基礎</button>
-                <button class="pill-tab" data-tray-filter="crafted">精製</button>
-                <button class="pill-tab" data-tray-filter="variant">亜種・裏</button>
-              </div>
-              <span class="tray-hint">NEW!で未発見</span>
+          <!-- 金欠時の救済バナー -->
+          <div id="rescue-bar" class="rescue-bar hidden">
+            <span>金貨が不足しています</span>
+            <button id="btn-rescue" class="btn-dark-sm btn-forage">夜露を売る (+80G)</button>
+          </div>
+
+          <!-- 6本原液ボトル（タップで1滴追加・重複OK） -->
+          <div class="essence-panel">
+            <div class="essence-head">
+              <span class="essence-title">原液ボトル（3滴選ぶ・重複OK）</span>
+              <span class="essence-sub">タップで投入</span>
             </div>
-            <div id="tray-grid" class="tray-grid"></div>
+            <div id="essence-grid" class="essence-grid"></div>
           </div>
         </div>
       </section>
 
-      <!-- ================= TAB 2: 導線（直感レシピボード） ================= -->
-      <section id="tab-roadmap" class="tab-panel">
-        <div class="section-intro">
-          <div class="panel-title-en">ALCHEMY GUIDE</div>
-          <div class="panel-title-jp">錬成の導線</div>
-          <p class="panel-lead">今作れる未発見レシピや、2大ゴールまでの道筋をひと目で確認できます。揃った配合は1タップで調合台へ送れます。</p>
-        </div>
-
-        <div id="route-tabs" class="seg-bar seg-4">
-          <button class="seg-btn active" data-route="now">今作れる</button>
-          <button class="seg-btn" data-route="stone">賢者の石</button>
-          <button class="seg-btn" data-route="garden">天球箱庭</button>
-          <button class="seg-btn" data-route="secret">創世・裏</button>
-        </div>
-
-        <div id="route-board" class="route-board"></div>
-      </section>
-
-      <!-- ================= TAB 3: 市場（ショップ） ================= -->
-      <section id="tab-market" class="tab-panel">
-        <div class="seg-bar">
-          <button class="seg-btn active" data-market-tab="materials">素材仕入れ</button>
-          <button class="seg-btn" data-market-tab="crates">封印木箱</button>
-          <button class="seg-btn" data-market-tab="upgrades">工房改装</button>
-        </div>
-
-        <div id="market-materials-view" class="market-subview active">
-          <p class="panel-lead">アトリエ昇格で新たな素材が解禁されます。「安定剤」を3〜4枠目に加えると、抽出時の紅ゾーンが広がります。</p>
-          <div id="market-materials-list" class="market-list"></div>
-        </div>
-
-        <div id="market-crates-view" class="market-subview">
-          <p class="panel-lead">闇市の封印箱。高ランク素材や希少な精製物・亜種を引き当てます。</p>
-          <div id="market-crates-list" class="market-list"></div>
-        </div>
-
-        <div id="market-upgrades-view" class="market-subview">
-          <p class="panel-lead">機材を磨くほど高ランク・レア亜種・変異の発現率が上がり、並列蒸留が解放されます。</p>
-          <div id="market-upgrades-list" class="market-list"></div>
-        </div>
-      </section>
-
-      <!-- ================= TAB 4: 図鑑 ================= -->
+      <!-- ================= TAB 2: 図鑑＆特別展示 ================= -->
       <section id="tab-grimoire" class="tab-panel">
-        <div class="grimoire-metrics">
-          <div class="metric-card">
-            <span class="metric-num" id="dex-found-count">0 / 117</span>
-            <span class="metric-lbl">発見数</span>
-          </div>
-          <div class="metric-card">
-            <span class="metric-num accent-gold" id="dex-s-count">0</span>
-            <span class="metric-lbl">Sランク</span>
-          </div>
-          <div class="metric-card">
-            <span class="metric-num accent-violet" id="dex-variant-count">0 / 0</span>
-            <span class="metric-lbl">亜種・裏</span>
-          </div>
-        </div>
-
-        <div id="dex-filter-bar" class="pill-tabs scroll-x">
-          <button class="pill-tab active" data-dex-filter="all">すべて</button>
-          <button class="pill-tab" data-dex-filter="discovered">発見済</button>
-          <button class="pill-tab" data-dex-filter="1">T1</button>
-          <button class="pill-tab" data-dex-filter="2">T2</button>
-          <button class="pill-tab" data-dex-filter="3">T3</button>
-          <button class="pill-tab" data-dex-filter="4">T4</button>
-          <button class="pill-tab" data-dex-filter="5">大業</button>
-          <button class="pill-tab" data-dex-filter="variant">亜種・裏</button>
-          <button class="pill-tab" data-dex-filter="unknown">未発見</button>
-        </div>
-
-        <div id="dex-list" class="dex-catalog"></div>
-      </section>
-
-      <!-- ================= TAB 5: 標本棚（倉庫） ================= -->
-      <section id="tab-cabinet" class="tab-panel">
+        <!-- 特別展示（額縁3スロット＋工房シナジー） -->
         <div class="showcase-panel">
           <div class="showcase-head">
             <span class="showcase-en">WUNDERKAMMER</span>
@@ -314,27 +203,55 @@
           <div id="synergy-bar" class="synergy-bar"></div>
         </div>
 
+        <!-- 9つの傑作（3×3 グランド・グリモワール） -->
+        <div class="section-head-bar">
+          <span>九大傑作グリモワール（9種）</span>
+          <span class="section-sub-note">タップでヒント＆変異記録</span>
+        </div>
+        <div id="grimoire-grid" class="grimoire-3x3"></div>
+
+        <!-- 収蔵標本棚 -->
         <div class="cabinet-toolbar">
           <div class="cabinet-count">
-            収蔵 <strong id="cabinet-used">0</strong> / <span id="cabinet-max">35</span>
+            標本棚 <strong id="cabinet-used">0</strong> / <span id="cabinet-max">30</span>
           </div>
           <div class="cabinet-controls">
             <select id="cabinet-sort" class="dark-select" aria-label="並び替え">
               <option value="newest">新着順</option>
-              <option value="rank">ランク順</option>
-              <option value="tier">Tier順</option>
               <option value="price">査定額順</option>
+              <option value="rank">ランク順</option>
+              <option value="carat">カラット順</option>
             </select>
-            <button id="btn-bulk-sell" class="btn-danger-sm">D/E一括売却</button>
+            <button id="btn-bulk-sell" class="btn-danger-sm">保護外を一括売却</button>
           </div>
         </div>
-
         <div id="cabinet-grid" class="tile-grid"></div>
+      </section>
+
+      <!-- ================= TAB 3: 工房強化 ================= -->
+      <section id="tab-workshop" class="tab-panel">
+        <div class="section-intro">
+          <div class="panel-title-en">ATELIER WORKSHOP</div>
+          <div class="panel-title-jp">原液の解放と炉の強化</div>
+          <p class="panel-lead">新しい原液ボトルを解放するほど上位の傑作へ到達でき、炉を磨くほど色違い変異や特大カラットが出やすくなります。</p>
+        </div>
+
+        <div class="section-head-bar">
+          <span>原液ボトルの解放</span>
+          <span class="section-sub-note">全6本</span>
+        </div>
+        <div id="unlock-essence-list" class="market-list"></div>
+
+        <div class="section-head-bar" style="margin-top:16px;">
+          <span>炉と機材の改装</span>
+          <span class="section-sub-note">レア率・同時割り</span>
+        </div>
+        <div id="upgrade-list" class="market-list"></div>
       </section>
 
     </main>
 
-    <!-- 下部ナビゲーション -->
+    <!-- 下部ナビゲーション（スッキリ3タブ） -->
     <nav class="bottom-nav" aria-label="メインナビゲーション">
       <button class="nav-btn active" data-tab="atelier">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
@@ -343,35 +260,18 @@
         </svg>
         <span>調合</span>
       </button>
-      <button class="nav-btn" data-tab="roadmap">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="5" r="2.2"/>
-          <circle cx="6" cy="18" r="2.2"/>
-          <circle cx="18" cy="18" r="2.2"/>
-          <path d="M12 7.2V12m0 0L7.4 16.2M12 12l4.6 4.2"/>
-        </svg>
-        <span>導線</span>
-      </button>
-      <button class="nav-btn" data-tab="market">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 3v18M5 7h14M6 7l-2.5 6h5L6 7zM18 7l-2.5 6h5L18 7zM8 21h8"/>
-        </svg>
-        <span>市場</span>
-      </button>
       <button class="nav-btn" data-tab="grimoire">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M4 5.5A2.5 2.5 0 016.5 3H20v18H6.5A2.5 2.5 0 014 18.5v-13z"/>
-          <path d="M4 18.5A2.5 2.5 0 016.5 16H20"/>
-          <path d="M12 7l1.2 2.4L15.8 10l-2 1.8.5 2.6L12 13l-2.3 1.4.5-2.6-2-1.8 2.6-.6L12 7z"/>
-        </svg>
-        <span>図鑑</span>
-      </button>
-      <button class="nav-btn" data-tab="cabinet">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 2.5l7.5 6.5-7.5 12.5L4.5 9 12 2.5z"/>
           <path d="M4.5 9h15M12 2.5L9 9l3 12.5L15 9l-3-6.5"/>
         </svg>
-        <span>標本棚</span>
+        <span>図鑑・展示</span>
+      </button>
+      <button class="nav-btn" data-tab="workshop">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3v18M5 7h14M6 7l-2.5 6h5L6 7zM18 7l-2.5 6h5L18 7zM8 21h8"/>
+        </svg>
+        <span>工房強化</span>
       </button>
     </nav>
   </div>
@@ -386,7 +286,7 @@
     </div>
   </div>
 
-  <!-- モーダル：設定 -->
+  <!-- モーダル：設定・記録 -->
   <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
       <div class="modal-header">
@@ -405,7 +305,7 @@
     </div>
   </div>
 
-  <script src="./data.js?v=5"></script>
-  <script type="module" src="./app.js?v=5"></script>
+  <script src="./data.js?v=6"></script>
+  <script type="module" src="./app.js?v=6"></script>
 </body>
 </html>
