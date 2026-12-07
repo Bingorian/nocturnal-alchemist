@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700&family=Shippori+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=7" />
+  <link rel="stylesheet" href="./style.css?v=71" />
   <script type="importmap">
   {
     "imports": {
@@ -41,7 +41,7 @@
 
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <div id="app-shell" class="app-shell">
+  <div class="app-shell">
     <!-- ヘッダー -->
     <header class="top-header">
       <div class="brand">
@@ -96,23 +96,35 @@
 
           <div class="stage-hud">
             <span id="stage-phase-badge" class="phase-label">工房待機</span>
-            <span id="stage-whisper" class="stage-whisper">今夜の仕入れから3つ選択</span>
+            <span id="stage-whisper" class="stage-whisper">今夜の仕入れから3本を選択</span>
           </div>
 
+          <div id="shelf-badge" class="shelf-badge hidden">奥棚展示中</div>
           <div id="stage-drag-hint" class="stage-drag-hint hidden">ドラッグで3D標本を回転</div>
 
-          <!-- 錬金術・三重共鳴タイミング目押しHUD -->
+          <!-- 錬金術・三重共鳴タイミング目押しオーバーレイ -->
           <div id="timing-hud" class="timing-hud hidden">
             <div class="timing-top-row">
-              <span id="timing-step-label" class="timing-step-label">第一共鳴 — 核の固定</span>
+              <span id="timing-step-label" class="timing-step-label">第一共鳴 — 溶解</span>
               <div class="timing-marks" id="timing-marks">
                 <span class="tmark">I</span>
                 <span class="tmark">II</span>
                 <span class="tmark">III</span>
               </div>
             </div>
-            <div id="timing-judge-pop" class="timing-judge-pop"></div>
-            <div class="timing-hint-bar">光の輪が黄金の核と重なる瞬間にタップ！</div>
+
+            <!-- 視認性の高い精密収束リング（SVG） -->
+            <div class="timing-reticle" aria-hidden="true">
+              <svg viewBox="0 0 220 220" class="timing-svg">
+                <circle cx="110" cy="110" r="92" class="tr-outer-guide" />
+                <circle cx="110" cy="110" r="54" id="tr-perfect-band" class="tr-perfect-band" />
+                <circle cx="110" cy="110" r="54" class="tr-target" />
+                <circle cx="110" cy="110" r="92" id="tr-moving" class="tr-moving" />
+              </svg>
+              <div id="timing-judge-pop" class="timing-judge-pop"></div>
+            </div>
+
+            <div id="timing-hint-bar" class="timing-hint-bar">金の輪に重なる瞬間に画面をタップ</div>
           </div>
         </div>
 
@@ -149,7 +161,7 @@
           </div>
         </div>
 
-        <!-- 3スロット＋特性つきドラフト仕入れトレイ -->
+        <!-- 3スロット＋特性つき6本ドラフト仕入れトレイ -->
         <div id="synthesis-controls" class="synthesis-controls">
           <div class="drops-row">
             <button id="drop-slot-0" class="drop-slot" data-drop="0">
@@ -166,7 +178,7 @@
             </button>
           </div>
 
-          <!-- 発動中の素材特性まとめ -->
+          <!-- 発動中の特性プレビュー -->
           <div id="active-mods-bar" class="active-mods-bar hidden"></div>
 
           <div class="action-bar">
@@ -183,11 +195,11 @@
             <button id="btn-rescue" class="btn-dark-sm btn-forage">夜露を売る (+80G)</button>
           </div>
 
-          <!-- ドラフト原液トレイ（毎回5本ランダム入荷＋特性つき） -->
+          <!-- 6本ドラフト原液トレイ（3×2で見やすくタップしやすい） -->
           <div class="essence-panel">
             <div class="essence-head">
-              <span class="essence-title">今夜の入荷原液（5本から3本選ぶ）</span>
-              <span class="essence-sub">特性を組み合わせて上位を狙う</span>
+              <span class="essence-title">今夜の入荷原液（6本から3本選択）</span>
+              <span class="essence-sub">特性を合わせて上位を狙う</span>
             </div>
             <div id="draft-grid" class="draft-grid"></div>
           </div>
@@ -199,7 +211,7 @@
         <div class="showcase-panel">
           <div class="showcase-head">
             <span class="showcase-en">WUNDERKAMMER</span>
-            <span class="showcase-jp">特別展示（工房の奥棚にも飾られます）</span>
+            <span class="showcase-jp">特別展示（調合画面の奥棚に反映）</span>
           </div>
           <div id="showcase-row" class="showcase-row"></div>
           <div id="synergy-bar" class="synergy-bar"></div>
@@ -233,7 +245,7 @@
         <div class="section-intro">
           <div class="panel-title-en">ATELIER WORKSHOP</div>
           <div class="panel-title-jp">原液の解放と炉の強化</div>
-          <p class="panel-lead">新しい原液を解放するとドラフトに入荷するようになり、上位の傑作へ挑めるようになります。</p>
+          <p class="panel-lead">新しい原液を解放すると毎回のドラフトに入荷するようになり、高Tierの傑作へ挑めます。</p>
         </div>
 
         <div class="section-head-bar">
@@ -305,7 +317,7 @@
     </div>
   </div>
 
-  <script src="./data.js?v=7"></script>
-  <script type="module" src="./app.js?v=7"></script>
+  <script src="./data.js?v=71"></script>
+  <script type="module" src="./app.js?v=71"></script>
 </body>
 </html>
