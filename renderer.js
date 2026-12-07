@@ -1,10 +1,11 @@
 /* =========================================================
-   夜の錬金術師 — NOCTURNAL ALCHEMIST v6.0
+   夜の錬金術師 — NOCTURNAL ALCHEMIST v7.1
    High-Jewelry WebGL Engine:
-     - 3D Obsidian Geode Slag Cracking (Dynamic Cracks, Aura Glow, 3D Shards)
-     - 6 Dramatic Visual Variants (Normal / Gilded / Twin / Nebula / Eclipse / Aurora)
-     - Real-Time Carat Scaling + Optional Free .glb Auto-Loader
-     - Variant-Aware 2D Facet Thumbnails (Cached)
+     - Rich Saturated Gem Shading (No Washed-Out Transmission Artifacts)
+     - True Volumetric-Look Mini Galaxy (Nebula Clouds + 450 Stars + Planets)
+     - Background Atelier Display Shelf (Live 3D Specimens Behind the Forge)
+     - Dedicated 2D Illustrations for All 6 Raw Essences
+     - Triple Resonance Timing Visuals + Optional Free .glb Auto-Loader
    ========================================================= */
 
 import * as THREE from "three";
@@ -67,7 +68,7 @@ function shapeToGlbSlot(shape) {
 })();
 
 // =========================================================
-// 2. プロシージャルテクスチャ（発光粒子＆黄金星図）
+// 2. プロシージャルテクスチャ（発光星粒・星雲ガス・黄金星図）
 // =========================================================
 let sharedGlowTex = null;
 function getGlowTexture() {
@@ -77,13 +78,41 @@ function getGlowTexture() {
   const ctx = c.getContext("2d");
   const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
   g.addColorStop(0.0, "rgba(255,255,255,1)");
-  g.addColorStop(0.22, "rgba(255,250,235,0.85)");
-  g.addColorStop(0.52, "rgba(255,230,175,0.22)");
+  g.addColorStop(0.18, "rgba(255,252,240,0.92)");
+  g.addColorStop(0.45, "rgba(255,230,180,0.28)");
   g.addColorStop(1.0, "rgba(0,0,0,0)");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 128, 128);
   sharedGlowTex = new THREE.CanvasTexture(c);
   return sharedGlowTex;
+}
+
+let sharedNebulaTex = null;
+function getNebulaTexture() {
+  if (sharedNebulaTex) return sharedNebulaTex;
+  const c = document.createElement("canvas");
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext("2d");
+  const cx = 128, cy = 128;
+  // 渦巻く星雲ガス雲を多層グラデーションで生成
+  for (let i = 0; i < 18; i++) {
+    const ang = (i / 18) * Math.PI * 2;
+    const dist = 16 + (i % 5) * 14;
+    const x = cx + Math.cos(ang) * dist;
+    const y = cy + Math.sin(ang) * dist * 0.68;
+    const r = 42 + (i % 3) * 22;
+    const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+    const col = i % 3 === 0 ? "135, 92, 255" : i % 3 === 1 ? "64, 178, 255" : "255, 118, 188";
+    g.addColorStop(0, `rgba(${col}, 0.24)`);
+    g.addColorStop(0.55, `rgba(${col}, 0.08)`);
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  sharedNebulaTex = new THREE.CanvasTexture(c);
+  return sharedNebulaTex;
 }
 
 let sharedSigilTex = null;
@@ -223,24 +252,14 @@ function createHexCrystalSpireGeometry(radius = 0.24, shaftH = 1.0, tipH = 0.42)
 }
 
 // =========================================================
-// 4. 変異フォーム対応マテリアル＆3D標本ビルダー
+// 4. 濃厚発色マテリアル＆3D標本ビルダー
 // =========================================================
 function resolveVariantPalette(item, variant, unknown) {
-  if (unknown) {
-    return { c1: "#1c2338", c2: "#0a0d18", glow: "#182035", edge: 0x3b455e };
-  }
-  if (variant === "eclipse") {
-    return { c1: "#14101d", c2: "#4d081c", glow: "#ff335c", edge: 0xff5c7c };
-  }
-  if (variant === "aurora") {
-    return { c1: "#e8fcff", c2: "#6b4dff", glow: "#8cf5ff", edge: 0xffffff };
-  }
-  if (variant === "gilded") {
-    return { c1: item.c1, c2: "#7d5409", glow: "#fae4a6", edge: 0xffe48a };
-  }
-  if (variant === "nebula") {
-    return { c1: item.c1, c2: "#311263", glow: "#dca8ff", edge: 0xe3b8ff };
-  }
+  if (unknown) return { c1: "#1c2338", c2: "#0a0d18", glow: "#182035", edge: 0x3b455e };
+  if (variant === "eclipse") return { c1: "#120c1a", c2: "#6b0622", glow: "#ff2e58", edge: 0xff5c7c };
+  if (variant === "aurora") return { c1: "#7ceeff", c2: "#7d4dff", glow: "#8cf5ff", edge: 0xffffff };
+  if (variant === "gilded") return { c1: item.c1, c2: "#8a5a06", glow: "#fae4a6", edge: 0xffe48a };
+  if (variant === "nebula") return { c1: item.c1, c2: "#3b1078", glow: "#dca8ff", edge: 0xe3b8ff };
   return { c1: item.c1, c2: item.c2, glow: item.glow || item.c1, edge: 0xfff5db };
 }
 
@@ -249,108 +268,102 @@ function makeJewelryMaterial(item, opts = {}) {
   const pal = resolveVariantPalette(item, variant, unknown);
   const c1 = new THREE.Color(pal.c1);
   const c2 = new THREE.Color(pal.c2);
-  const glow = new THREE.Color(pal.glow);
 
   if (unknown) {
     return new THREE.MeshStandardMaterial({ color: 0x1c2236, roughness: 0.48, metalness: 0.35, flatShading: !smooth });
   }
 
-  // 漆黒エクリプス：艶やかな黒曜ボディに深紅の内部脈動
+  // 漆黒エクリプス：漆黒鏡面＋深紅内部脈動
   if (variant === "eclipse") {
-    const mat = new THREE.MeshPhysicalMaterial({
-      color: 0x0b0912,
-      emissive: 0x7a0c26,
-      emissiveIntensity: 0.72,
-      metalness: 0.65,
+    return new THREE.MeshPhysicalMaterial({
+      color: 0x0b0712,
+      emissive: 0x8f0b2e,
+      emissiveIntensity: 0.85,
+      metalness: 0.72,
       roughness: 0.08,
       clearcoat: 1.0,
       clearcoatRoughness: 0.03,
-      iridescence: 0.85,
+      iridescence: 0.9,
       iridescenceIOR: 2.1,
       flatShading: !smooth,
     });
-    return mat;
   }
 
-  // 極光プリズム：虹色シフト付きハイジュエリー
+  // 極光プリズム：虹色シフト付き結晶
   if (variant === "aurora") {
     const mat = new THREE.MeshPhysicalMaterial({
-      color: 0xe8fdff,
-      emissive: 0x6280ff,
-      emissiveIntensity: 0.62,
-      roughness: 0.03,
-      metalness: 0.12,
-      transmission: 0.74,
-      thickness: 2.4,
-      ior: 2.45,
+      color: 0x9cf4ff,
+      emissive: 0x6a5aff,
+      emissiveIntensity: 0.72,
+      metalness: 0.25,
+      roughness: 0.06,
       clearcoat: 1.0,
       clearcoatRoughness: 0.02,
       iridescence: 1.0,
-      iridescenceIOR: 2.2,
-      flatShading: !smooth,
+      iridescenceIOR: 2.3,
       transparent: true,
-      opacity: 0.98,
+      opacity: 0.9,
+      flatShading: !smooth,
     });
     mat.userData.auroraShift = true;
     return mat;
   }
 
+  // 金属（太陽の純金結晶など）
   if (mode === "metal") {
     return new THREE.MeshPhysicalMaterial({
-      color: variant === "gilded" ? new THREE.Color(0xffe48a) : c1,
+      color: variant === "gilded" ? new THREE.Color(0xffe680) : c1,
       emissive: c2,
-      emissiveIntensity: 0.28,
-      metalness: 0.96,
-      roughness: 0.12,
+      emissiveIntensity: 0.42,
+      metalness: 0.94,
+      roughness: 0.14,
       clearcoat: 1.0,
-      iridescence: variant === "gilded" ? 0.55 : 0.28,
+      clearcoatRoughness: 0.06,
+      iridescence: 0.35,
       flatShading: !smooth,
     });
   }
 
-  if (mode === "glass") {
+  // 外殻クリアガラス（transmissionを使わず内部の星雲・液体を完全透過表示！）
+  if (mode === "glassShell") {
     return new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(0xeef6ff).lerp(c1, 0.32),
-      emissive: glow,
-      emissiveIntensity: 0.18,
+      color: new THREE.Color(0xd8eeff).lerp(c1, 0.35),
+      emissive: c2,
+      emissiveIntensity: 0.22,
+      metalness: 0.08,
       roughness: 0.04,
-      transmission: 0.9,
-      thickness: 1.8,
-      ior: 1.54,
-      attenuationColor: c1,
-      attenuationDistance: 2.0,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.03,
-      iridescence: 0.48,
+      clearcoatRoughness: 0.02,
+      iridescence: 0.65,
+      iridescenceIOR: 1.6,
       transparent: true,
-      opacity: 0.96,
+      opacity: 0.28,
+      depthWrite: false,
+      side: THREE.FrontSide,
+      flatShading: !smooth,
     });
   }
 
+  // 濃厚発色宝石（色抜けゼロ・宝石固有の深い色とシャープな反射）
   return new THREE.MeshPhysicalMaterial({
     color: c1,
-    emissive: c2,
-    emissiveIntensity: 0.4,
-    roughness: 0.04,
-    metalness: variant === "gilded" ? 0.22 : 0.04,
-    transmission: 0.78,
-    thickness: 2.4,
-    ior: 2.38,
-    attenuationColor: c1,
-    attenuationDistance: 1.35,
+    emissive: c1.clone().lerp(c2, 0.45),
+    emissiveIntensity: 0.56,
+    metalness: variant === "gilded" ? 0.34 : 0.18,
+    roughness: 0.08,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.03,
     specularIntensity: 1.0,
     specularColor: new THREE.Color(0xffffff),
-    clearcoat: 1.0,
-    clearcoatRoughness: 0.02,
-    iridescence: 0.68,
-    iridescenceIOR: 1.85,
-    flatShading: !smooth,
+    iridescence: 0.62,
+    iridescenceIOR: 1.9,
     transparent: true,
-    opacity: 0.98,
+    opacity: 0.92,
+    flatShading: !smooth,
   });
 }
 
-function addFacetEdges(parent, geometry, colorHex, opacity = 0.28) {
+function addFacetEdges(parent, geometry, colorHex, opacity = 0.34) {
   const line = new THREE.LineSegments(
     new THREE.EdgesGeometry(geometry, 14),
     new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false })
@@ -358,7 +371,7 @@ function addFacetEdges(parent, geometry, colorHex, opacity = 0.28) {
   parent.add(line);
 }
 
-function addSparkles(parent, colorHex, count = 26, radius = 0.6) {
+function addSparkles(parent, colorHex, count = 26, radius = 0.62) {
   const pos = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
     const r = Math.cbrt(Math.random()) * radius;
@@ -371,7 +384,7 @@ function addSparkles(parent, colorHex, count = 26, radius = 0.6) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   const pts = new THREE.Points(geo, new THREE.PointsMaterial({
-    color: colorHex, map: getGlowTexture(), size: 0.14, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false,
+    color: colorHex, map: getGlowTexture(), size: 0.14, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false,
   }));
   pts.userData.spin = 0.55;
   parent.add(pts);
@@ -386,51 +399,152 @@ function addCoreSprite(parent, colorHex, scale = 1.35, opacity = 0.55) {
   return spr;
 }
 
-function applyVariantDecor(group, goldMat, variant, unknown) {
+function applyVariantDecor(group, goldMat, variant, unknown, lite = false) {
   if (unknown || !variant || variant === "normal") return;
-  if (variant === "twin") {
+  if (variant === "twin" && !lite) {
     const twin = group.clone();
-    twin.scale.setScalar(0.62);
+    twin.scale.setScalar(0.58);
     twin.position.set(0.58, -0.2, 0.16);
     twin.rotation.z = -0.38;
     group.add(twin);
   }
   if (variant === "gilded") {
-    const vein = new THREE.Mesh(new THREE.TorusGeometry(1.36, 0.02, 12, 84), goldMat);
+    const vein = new THREE.Mesh(new THREE.TorusGeometry(1.34, 0.022, 10, 64), goldMat);
     vein.rotation.set(Math.PI / 2.2, 0.25, 0);
     vein.userData.spin = 0.85;
     group.add(vein);
-    addSparkles(group, 0xffe699, 34, 0.95);
+    if (!lite) addSparkles(group, 0xffe699, 32, 0.95);
   }
   if (variant === "nebula") {
-    addSparkles(group, 0xdca8ff, 68, 1.2);
-    addCoreSprite(group, 0x9b5cff, 1.85, 0.42);
+    if (!lite) addSparkles(group, 0xdca8ff, 62, 1.18);
+    addCoreSprite(group, 0x9b5cff, 1.8, 0.45);
   }
   if (variant === "eclipse") {
     const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(1.38, 0.022, 12, 84),
-      new THREE.MeshBasicMaterial({ color: 0xff3b62, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending })
+      new THREE.TorusGeometry(1.36, 0.024, 10, 64),
+      new THREE.MeshBasicMaterial({ color: 0xff3b62, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending })
     );
     ring.rotation.set(0.55, 0.2, 0);
     ring.userData.spin = -1.0;
     group.add(ring);
-    addSparkles(group, 0xff5c7c, 42, 1.05);
+    if (!lite) addSparkles(group, 0xff5c7c, 38, 1.05);
   }
   if (variant === "aurora") {
-    [1.32, 1.48].forEach((rad, i) => {
-      const mat = new THREE.MeshBasicMaterial({ color: i === 0 ? 0x8ef5ff : 0xe5a8ff, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending });
+    [1.3, 1.46].forEach((rad, i) => {
+      const mat = new THREE.MeshBasicMaterial({ color: i === 0 ? 0x8ef5ff : 0xe5a8ff, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending });
       mat.userData.auroraShift = true;
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.018, 12, 88), mat);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.018, 10, 64), mat);
       ring.rotation.set(0.75 * (i === 0 ? 1 : -1), 0.35, i * 0.6);
       ring.userData.spin = i === 0 ? 0.95 : -0.75;
       group.add(ring);
     });
-    addSparkles(group, 0xffffff, 72, 1.25);
+    if (!lite) addSparkles(group, 0xffffff, 64, 1.2);
   }
 }
 
+// 宇宙球内部ビルダー（暗黒背景核＋星雲ガス＋450多色星粒＋公転惑星）
+function addMiniUniverseInterior(group, pal, variant, starCount = 450) {
+  // 1. 深い夜空の奥行きを作る暗黒コスモス核（背面描画）
+  const voidCore = new THREE.Mesh(
+    new THREE.SphereGeometry(0.84, 32, 32),
+    new THREE.MeshBasicMaterial({
+      color: variant === "eclipse" ? 0x16030b : 0x05081d,
+      side: THREE.BackSide,
+    })
+  );
+  group.add(voidCore);
+
+  // 2. 渦巻く星雲ガス雲（3枚の角度違いガス層）
+  for (let i = 0; i < 3; i++) {
+    const nebMat = new THREE.MeshBasicMaterial({
+      map: getNebulaTexture(),
+      color: i === 0 ? new THREE.Color(pal.glow) : i === 1 ? new THREE.Color(0xc58aff) : new THREE.Color(0x52c8ff),
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const nebPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 1.42), nebMat);
+    nebPlane.rotation.set(Math.PI / 2 + (i - 1) * 0.28, i * 0.8, i * 0.45);
+    nebPlane.userData.spin = 0.45 * (i % 2 === 0 ? 1 : -1);
+    group.add(nebPlane);
+  }
+
+  // 3. 3本腕の対数螺旋銀河（450星粒・多色）
+  const pos = new Float32Array(starCount * 3);
+  const cols = new Float32Array(starCount * 3);
+  const colCenter = new THREE.Color(0xfff6d6);
+  const colMid = new THREE.Color(pal.glow);
+  const colEdge = new THREE.Color(variant === "eclipse" ? 0xff3b62 : 0xb878ff);
+
+  for (let i = 0; i < starCount; i++) {
+    const arm = (i % 3) * ((Math.PI * 2) / 3);
+    const r = Math.pow(Math.random(), 0.76) * 0.74;
+    const a = arm + r * 5.6 + (Math.random() - 0.5) * 0.58;
+    const scatterY = (Math.random() - 0.5) * (0.28 * (1 - r * 0.65));
+    pos[i * 3] = Math.cos(a) * r;
+    pos[i * 3 + 1] = scatterY;
+    pos[i * 3 + 2] = Math.sin(a) * r;
+
+    const tNorm = r / 0.74;
+    const c = tNorm < 0.45
+      ? colCenter.clone().lerp(colMid, tNorm / 0.45)
+      : colMid.clone().lerp(colEdge, (tNorm - 0.45) / 0.55);
+    cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b;
+  }
+
+  const pGeo = new THREE.BufferGeometry();
+  pGeo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  pGeo.setAttribute("color", new THREE.BufferAttribute(cols, 3));
+  const galaxy = new THREE.Points(
+    pGeo,
+    new THREE.PointsMaterial({
+      size: 0.11,
+      map: getGlowTexture(),
+      vertexColors: true,
+      transparent: true,
+      opacity: 1.0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  galaxy.rotation.z = 0.3;
+  galaxy.userData.spin = 0.72;
+  group.add(galaxy);
+
+  // 4. 球内を周回する極小惑星3つ（環付き土星風含む）
+  const orbitRoot = new THREE.Group();
+  orbitRoot.rotation.z = 0.3;
+  orbitRoot.userData.spin = 1.05;
+  [
+    { r: 0.36, sz: 0.055, col: 0xffcc70, ang: 0.4, hasRing: false },
+    { r: 0.54, sz: 0.072, col: 0x6ed8ff, ang: 2.5, hasRing: true },
+    { r: 0.66, sz: 0.048, col: 0xff7eb3, ang: 4.8, hasRing: false },
+  ].forEach((pl) => {
+    const pm = new THREE.Mesh(
+      new THREE.SphereGeometry(pl.sz, 14, 14),
+      new THREE.MeshBasicMaterial({ color: pl.col })
+    );
+    pm.position.set(Math.cos(pl.ang) * pl.r, 0.03 * Math.sin(pl.ang), Math.sin(pl.ang) * pl.r);
+    if (pl.hasRing) {
+      const pr = new THREE.Mesh(
+        new THREE.RingGeometry(pl.sz * 1.4, pl.sz * 2.1, 24),
+        new THREE.MeshBasicMaterial({ color: 0xfae4a6, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+      );
+      pr.rotation.x = Math.PI / 2.4;
+      pm.add(pr);
+    }
+    orbitRoot.add(pm);
+  });
+  group.add(orbitRoot);
+
+  // 中心恒星の輝き
+  addCoreSprite(group, 0xfff4cc, 0.95, 0.88);
+}
+
 function buildSpecimenMesh3D(itemId, opts = {}) {
-  const { variant = "normal", unknown = false } = opts;
+  const { variant = "normal", unknown = false, lite = false } = opts;
   const item = D.ITEMS[itemId];
   const group = new THREE.Group();
   if (!item) return group;
@@ -441,17 +555,17 @@ function buildSpecimenMesh3D(itemId, opts = {}) {
   const c2 = new THREE.Color(pal.c2);
 
   const goldMat = new THREE.MeshStandardMaterial({
-    color: unknown ? 0x384056 : (variant === "eclipse" ? 0xff4d6d : 0xe8c772),
-    metalness: 0.95, roughness: 0.18,
-    emissive: unknown ? 0x000000 : (variant === "eclipse" ? 0x52081a : 0x3b2806),
-    emissiveIntensity: 0.4,
+    color: unknown ? 0x384056 : (variant === "eclipse" ? 0xff4d6d : 0xebc96e),
+    metalness: 0.94, roughness: 0.18,
+    emissive: unknown ? 0x000000 : (variant === "eclipse" ? 0x52081a : 0x453008),
+    emissiveIntensity: 0.45,
   });
 
   // 外部GLBがあれば優先使用
   const glbSlot = shapeToGlbSlot(item.shape);
   if (glbSlot && glbTemplates[glbSlot]) {
     const cloned = glbTemplates[glbSlot].clone(true);
-    const matMode = glbSlot === "metal" ? "metal" : (glbSlot === "bottle" ? "glass" : "gem");
+    const matMode = glbSlot === "metal" ? "metal" : (glbSlot === "bottle" ? "glassShell" : "gem");
     const customMat = makeJewelryMaterial(item, { unknown, variant, mode: matMode, smooth: glbSlot === "bottle" || glbSlot === "cosmos" });
     cloned.traverse((obj) => {
       if (obj.isMesh) {
@@ -461,12 +575,12 @@ function buildSpecimenMesh3D(itemId, opts = {}) {
       }
     });
     group.add(cloned);
-    if (!unknown) { addCoreSprite(group, glowCol, 1.5, 0.5); addSparkles(group, glowCol, 28, 0.72); }
-    applyVariantDecor(group, goldMat, variant, unknown);
+    if (!unknown && !lite) { addCoreSprite(group, glowCol, 1.5, 0.5); addSparkles(group, glowCol, 28, 0.72); }
+    applyVariantDecor(group, goldMat, variant, unknown, lite);
     return group;
   }
 
-  const edgeOp = variant === "gilded" || variant === "eclipse" ? 0.58 : 0.28;
+  const edgeOp = variant === "gilded" || variant === "eclipse" ? 0.62 : 0.34;
   const s = item.shape;
 
   if (s === "crystal") {
@@ -478,12 +592,12 @@ function buildSpecimenMesh3D(itemId, opts = {}) {
       rp.setXYZ(i, rp.getX(i) * n * 1.15, (y < 0 ? y * 0.42 : y * 0.55) - 0.58, rp.getZ(i) * n * 1.15);
     }
     rockGeo.computeVertexNormals();
-    group.add(new THREE.Mesh(rockGeo, new THREE.MeshStandardMaterial({ color: 0x141722, roughness: 0.88, metalness: 0.12, flatShading: true })));
+    group.add(new THREE.Mesh(rockGeo, new THREE.MeshStandardMaterial({ color: 0x161926, roughness: 0.86, metalness: 0.14, flatShading: true })));
 
     [
-      { r: 0.25, h: 1.06, t: 0.42, pos: [0, -0.45, 0],        rot: [0.06, 0.2, -0.05] },
-      { r: 0.20, h: 0.86, t: 0.35, pos: [0.34, -0.48, 0.16],  rot: [0.22, 0.5, -0.44] },
-      { r: 0.19, h: 0.78, t: 0.32, pos: [-0.32, -0.50, 0.14], rot: [0.18, -0.4, 0.48] },
+      { r: 0.26, h: 1.08, t: 0.44, pos: [0, -0.45, 0],        rot: [0.06, 0.2, -0.05] },
+      { r: 0.21, h: 0.88, t: 0.35, pos: [0.34, -0.48, 0.16],  rot: [0.22, 0.5, -0.44] },
+      { r: 0.19, h: 0.80, t: 0.32, pos: [-0.32, -0.50, 0.14], rot: [0.18, -0.4, 0.48] },
       { r: 0.18, h: 0.82, t: 0.34, pos: [0.10, -0.48, -0.34], rot: [-0.46, 0.2, -0.14] },
       { r: 0.15, h: 0.64, t: 0.28, pos: [-0.26, -0.52, -0.26],rot: [-0.38, 0.7, 0.42] },
       { r: 0.14, h: 0.56, t: 0.24, pos: [0.38, -0.54, -0.20], rot: [-0.24, -0.5, -0.62] },
@@ -495,98 +609,161 @@ function buildSpecimenMesh3D(itemId, opts = {}) {
       if (!unknown) addFacetEdges(mesh, geo, pal.edge, edgeOp);
       group.add(mesh);
     });
-    if (!unknown) { addCoreSprite(group, glowCol, 1.45, 0.45); addSparkles(group, pal.edge, 22, 0.65); }
+    if (!unknown) {
+      addCoreSprite(group, glowCol, 1.5, 0.52);
+      if (!lite) addSparkles(group, pal.edge, 24, 0.68);
+    }
   } else if (s === "stone") {
     const gemGeo = createBrilliantCutGeometry(1.08, 0.38, 0.94);
     const gem = new THREE.Mesh(gemGeo, makeJewelryMaterial(item, { unknown, variant, mode: "gem" }));
-    gem.position.y = 0.18; gem.rotation.x = 0.28;
-    if (!unknown) addFacetEdges(gem, gemGeo, pal.edge, edgeOp + 0.08);
+    gem.position.y = 0.16; gem.rotation.x = 0.28;
+    if (!unknown) addFacetEdges(gem, gemGeo, pal.edge, edgeOp + 0.1);
     group.add(gem);
-    const r1 = new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.016, 12, 84), goldMat);
+    const r1 = new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.018, 12, 84), goldMat);
     r1.rotation.set(Math.PI / 2.2, 0.15, 0); r1.userData.spin = 0.55;
     group.add(r1);
-    if (!unknown) { addCoreSprite(group, glowCol, 1.85, 0.65); addSparkles(group, pal.edge, 34, 0.72); }
+    if (!unknown) {
+      addCoreSprite(group, glowCol, 1.9, 0.68);
+      if (!lite) addSparkles(group, pal.edge, 36, 0.76);
+    }
   } else if (s === "prism" || s === "amber") {
     const geo = createEmeraldCutGeometry(0.86, 1.24, 0.68);
     const mesh = new THREE.Mesh(geo, makeJewelryMaterial(item, { unknown, variant, mode: "gem" }));
     mesh.rotation.set(0.22, 0.35, 0.08);
-    if (!unknown) { addFacetEdges(mesh, geo, pal.edge, edgeOp); addCoreSprite(group, glowCol, 1.5, 0.46); addSparkles(group, glowCol, 24, 0.55); }
+    if (!unknown) {
+      addFacetEdges(mesh, geo, pal.edge, edgeOp);
+      addCoreSprite(group, glowCol, 1.55, 0.52);
+      if (!lite) addSparkles(group, glowCol, 26, 0.58);
+    }
     group.add(mesh);
   } else if (s === "ingot") {
-    const geo = createEmeraldCutGeometry(1.38, 0.56, 0.76);
+    const geo = createEmeraldCutGeometry(1.38, 0.58, 0.78);
     const bar = new THREE.Mesh(geo, makeJewelryMaterial(item, { unknown, variant, mode: "metal" }));
     bar.rotation.set(0.28, 0.4, 0);
-    if (!unknown) { addFacetEdges(bar, geo, pal.edge, edgeOp); addCoreSprite(group, glowCol, 1.45, 0.42); }
+    if (!unknown) {
+      addFacetEdges(bar, geo, pal.edge, edgeOp);
+      addCoreSprite(group, glowCol, 1.5, 0.48);
+    }
     group.add(bar);
   } else if (s === "bottle") {
+    // 濃厚発色の深紅香水液体を内側にしっかり描画＋外側にカットクリスタルガラス
+    const liqGeo = new THREE.LatheGeometry(
+      [new THREE.Vector2(0.001, -0.84), new THREE.Vector2(0.64, -0.78), new THREE.Vector2(0.74, -0.35), new THREE.Vector2(0.66, 0.08), new THREE.Vector2(0.001, 0.08)], 24
+    );
+    group.add(new THREE.Mesh(
+      liqGeo,
+      new THREE.MeshPhysicalMaterial({
+        color: c1,
+        emissive: c1.clone().lerp(c2, 0.35),
+        emissiveIntensity: unknown ? 0.06 : 0.78,
+        roughness: 0.14,
+        metalness: 0.08,
+        clearcoat: 0.8,
+      })
+    ));
+
     const profile = [
       new THREE.Vector2(0.001, -0.92), new THREE.Vector2(0.68, -0.88), new THREE.Vector2(0.84, -0.45),
       new THREE.Vector2(0.76, 0.16), new THREE.Vector2(0.44, 0.44), new THREE.Vector2(0.20, 0.62), new THREE.Vector2(0.20, 0.88), new THREE.Vector2(0.28, 0.93),
     ];
     const glassGeo = new THREE.LatheGeometry(profile, 12);
-    const glassMat = makeJewelryMaterial(item, { unknown, variant, mode: "glass" });
-    glassMat.flatShading = true;
-    const vessel = new THREE.Mesh(glassGeo, glassMat);
-    if (!unknown) addFacetEdges(vessel, glassGeo, pal.edge, edgeOp * 0.7);
+    const vessel = new THREE.Mesh(glassGeo, makeJewelryMaterial(item, { unknown, variant, mode: "glassShell" }));
+    if (!unknown) addFacetEdges(vessel, glassGeo, pal.edge, edgeOp * 0.75);
     group.add(vessel);
 
-    const liqGeo = new THREE.LatheGeometry(
-      [new THREE.Vector2(0.001, -0.82), new THREE.Vector2(0.62, -0.78), new THREE.Vector2(0.72, -0.35), new THREE.Vector2(0.66, 0.04), new THREE.Vector2(0.001, 0.04)], 24
-    );
-    group.add(new THREE.Mesh(liqGeo, new THREE.MeshPhysicalMaterial({ color: c1, emissive: c2, emissiveIntensity: unknown ? 0.05 : 0.85, roughness: 0.12, transparent: true, opacity: 0.92 })));
-
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.032, 12, 32), goldMat);
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.036, 12, 32), goldMat);
     collar.rotation.x = Math.PI / 2; collar.position.y = 0.72;
-    const stopper = new THREE.Mesh(createBrilliantCutGeometry(0.26, 0.12, 0.22), makeJewelryMaterial(item, { unknown, variant, mode: "gem" }));
+    const stopper = new THREE.Mesh(createBrilliantCutGeometry(0.27, 0.12, 0.22), makeJewelryMaterial(item, { unknown, variant, mode: "gem" }));
     stopper.position.y = 1.06;
     group.add(collar, stopper);
-    if (!unknown) { addCoreSprite(group, glowCol, 1.3, 0.4); addSparkles(group, pal.edge, 18, 0.45); }
-  } else if (s === "orb") {
-    group.add(new THREE.Mesh(new THREE.SphereGeometry(0.88, 48, 48), makeJewelryMaterial(item, { unknown, variant, mode: "glass", smooth: true })));
-    if (!unknown) { addCoreSprite(group, glowCol, 1.55, 0.68); addSparkles(group, pal.edge, 28, 0.64); }
-  } else if (s === "cosmos") {
-    group.add(new THREE.Mesh(new THREE.SphereGeometry(0.86, 48, 48), makeJewelryMaterial(item, { unknown, variant, mode: "glass", smooth: true })));
     if (!unknown) {
-      const count = 340, pos = new Float32Array(count * 3), cols = new Float32Array(count * 3);
-      const colInner = new THREE.Color(variant === "eclipse" ? 0xff4d6d : 0xfff5d6);
-      const colOuter = new THREE.Color(pal.glow);
-      for (let i = 0; i < count; i++) {
-        const arm = (i % 3) * ((Math.PI * 2) / 3), r = Math.pow(Math.random(), 0.72) * 0.70, a = arm + r * 5.2 + (Math.random() - 0.5) * 0.52;
-        pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = (Math.random() - 0.5) * (0.18 * (1 - r * 0.7)); pos[i * 3 + 2] = Math.sin(a) * r;
-        const m = colInner.clone().lerp(colOuter, r / 0.7);
-        cols[i * 3] = m.r; cols[i * 3 + 1] = m.g; cols[i * 3 + 2] = m.b;
-      }
-      const pGeo = new THREE.BufferGeometry();
-      pGeo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-      pGeo.setAttribute("color", new THREE.BufferAttribute(cols, 3));
-      const galaxy = new THREE.Points(pGeo, new THREE.PointsMaterial({ size: 0.085, map: getGlowTexture(), vertexColors: true, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false }));
-      galaxy.rotation.z = 0.28; galaxy.userData.spin = 0.75;
-      group.add(galaxy);
-      addCoreSprite(group, colInner, 1.05, 0.75);
+      addCoreSprite(group, glowCol, 1.35, 0.45);
+      if (!lite) addSparkles(group, pal.edge, 20, 0.48);
     }
-    [{ r: 1.08, t: 0.022, rot: [0.45, 0.2, 0.3], sp: 0.5 }, { r: 1.24, t: 0.016, rot: [-0.62, 0.35, 0], sp: -0.38 }, { r: 1.38, t: 0.012, rot: [1.1, -0.4, 0.5], sp: 0.25 }].forEach((rc) => {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(rc.r, rc.t, 14, 96), goldMat);
+  } else if (s === "orb") {
+    // 深海真珠のオーブ：濃厚パール核＋虹彩クリア殻
+    const innerPearl = new THREE.Mesh(
+      new THREE.SphereGeometry(0.78, 36, 36),
+      new THREE.MeshPhysicalMaterial({
+        color: c1,
+        emissive: c2,
+        emissiveIntensity: unknown ? 0.08 : 0.68,
+        roughness: 0.12,
+        metalness: 0.22,
+        clearcoat: 1.0,
+        iridescence: 0.95,
+        iridescenceIOR: 1.7,
+      })
+    );
+    const outerShell = new THREE.Mesh(
+      new THREE.SphereGeometry(0.89, 36, 36),
+      makeJewelryMaterial(item, { unknown, variant, mode: "glassShell", smooth: true })
+    );
+    group.add(innerPearl, outerShell);
+    if (!unknown) {
+      addCoreSprite(group, glowCol, 1.65, 0.62);
+      if (!lite) addSparkles(group, pal.edge, 28, 0.68);
+    }
+  } else if (s === "cosmos") {
+    if (!unknown) {
+      addMiniUniverseInterior(group, pal, variant, lite ? 140 : 450);
+    }
+    const glassOrb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.88, 42, 42),
+      makeJewelryMaterial(item, { unknown, variant, mode: "glassShell", smooth: true })
+    );
+    group.add(glassOrb);
+
+    [
+      { r: 1.08, t: 0.022, rot: [0.45, 0.2, 0.3], sp: 0.5 },
+      { r: 1.24, t: 0.016, rot: [-0.62, 0.35, 0], sp: -0.38 },
+      { r: 1.38, t: 0.012, rot: [1.1, -0.4, 0.5], sp: 0.25 },
+    ].forEach((rc) => {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(rc.r, rc.t, 12, 84), goldMat);
       ring.rotation.set(...rc.rot); ring.userData.spin = rc.sp;
-      const sat = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 16), goldMat);
+      const sat = new THREE.Mesh(new THREE.SphereGeometry(0.055, 14, 14), goldMat);
       sat.position.set(rc.r, 0, 0); ring.add(sat);
       group.add(ring);
     });
   } else if (s === "egg") {
-    const egg = new THREE.Mesh(new THREE.SphereGeometry(0.92, 48, 48), makeJewelryMaterial(item, { unknown, variant, mode: "glass", smooth: true }));
-    egg.scale.set(0.84, 1.18, 0.84);
-    group.add(egg);
-    const core = new THREE.Mesh(createBrilliantCutGeometry(0.42, 0.16, 0.38), new THREE.MeshPhysicalMaterial({ color: 0xff3b62, emissive: 0xff2a55, emissiveIntensity: 1.4, roughness: 0.05, flatShading: true }));
-    core.userData.spin = 1.4; group.add(core);
+    if (!unknown) {
+      addMiniUniverseInterior(group, pal, variant, lite ? 140 : 320);
+    }
+    const eggShell = new THREE.Mesh(
+      new THREE.SphereGeometry(0.92, 42, 42),
+      makeJewelryMaterial(item, { unknown, variant, mode: "glassShell", smooth: true })
+    );
+    eggShell.scale.set(0.86, 1.18, 0.86);
+    group.add(eggShell);
+
+    // 中心で恒星として燃える真紅の賢者の石
+    const core = new THREE.Mesh(
+      createBrilliantCutGeometry(0.42, 0.16, 0.38),
+      new THREE.MeshPhysicalMaterial({
+        color: 0xff244c,
+        emissive: 0xff1a40,
+        emissiveIntensity: 1.35,
+        roughness: 0.06,
+        clearcoat: 1.0,
+        flatShading: true,
+      })
+    );
+    core.userData.spin = 1.4;
+    group.add(core);
+
     [1.14, 1.30, 1.46].forEach((rad, i) => {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.02, 14, 96), goldMat);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(rad, 0.02, 12, 84), goldMat);
       ring.rotation.set(0.55 * (i + 1), 0.38 * i, -0.42 * i);
       ring.userData.spin = (i % 2 === 0 ? 1 : -1) * (0.45 + i * 0.2);
       group.add(ring);
     });
-    if (!unknown) { addCoreSprite(group, glowCol, 2.0, 0.72); addSparkles(group, pal.edge, 48, 0.85); }
+    if (!unknown) {
+      addCoreSprite(group, glowCol, 1.9, 0.65);
+      if (!lite) addSparkles(group, pal.edge, 44, 0.85);
+    }
   }
 
-  applyVariantDecor(group, goldMat, variant, unknown);
+  applyVariantDecor(group, goldMat, variant, unknown, lite);
   return group;
 }
 
@@ -601,10 +778,8 @@ function disposeObject3D(root) {
 }
 
 // =========================================================
-// 5. メイン 3D ステージ（黒曜スラグ割り＋破片飛散＋3D宝石）
+// 5. メイン 3D 工房ステージ（奥棚展示＋錬成陣＋三重共鳴）
 // =========================================================
-const AURA_COLORS = [0xd8e2f5, 0x6ed8ff, 0xd89eff, 0xfae4a6, 0xffffff];
-
 export function createStage3D(canvasEl) {
   let renderer;
   try {
@@ -615,7 +790,7 @@ export function createStage3D(canvasEl) {
 
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.18;
+  renderer.toneMappingExposure = 1.15;
 
   const scene = new THREE.Scene();
   const bgNormal = new THREE.Color(0x05070e);
@@ -626,119 +801,104 @@ export function createStage3D(canvasEl) {
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   pmrem.dispose();
 
-  const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100);
-  camera.position.set(0, 0.22, 5.9);
-  camera.lookAt(0, 0, 0);
+  const camera = new THREE.PerspectiveCamera(37, 1, 0.1, 100);
+  camera.position.set(0, 0.35, 6.2);
+  camera.lookAt(0, 0.08, 0);
 
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
-  const bloomPass = new UnrealBloomPass(new THREE.Vector2(340, 318), 0.56, 0.55, 0.68);
+  const bloomPass = new UnrealBloomPass(new THREE.Vector2(340, 328), 0.52, 0.55, 0.68);
   composer.addPass(bloomPass);
   composer.addPass(new OutputPass());
 
-  const keyLight = new THREE.PointLight(0xfff4d8, 28, 22);
-  keyLight.position.set(3.4, 4.4, 4.2);
-  const rimLight = new THREE.PointLight(0x88c8ff, 22, 20);
-  rimLight.position.set(-4.2, 1.8, -2.6);
+  // 工房ライティング
+  const keyLight = new THREE.PointLight(0xfff4d8, 28, 24);
+  keyLight.position.set(3.4, 4.4, 4.4);
+  const rimLight = new THREE.PointLight(0x88c8ff, 22, 22);
+  rimLight.position.set(-4.2, 1.8, -2.2);
   const accentLight = new THREE.PointLight(0xd6b669, 16, 18);
-  accentLight.position.set(0, -2.4, 2.5);
-  scene.add(keyLight, rimLight, accentLight);
+  accentLight.position.set(0, -2.2, 2.5);
+  const shelfLight = new THREE.PointLight(0xfae2a6, 14, 12);
+  shelfLight.position.set(0, 2.8, -2.2);
+  scene.add(keyLight, rimLight, accentLight, shelfLight);
 
-  // 背景星図
+  // --- 工房の奥のアンティーク標本棚（3枠） ---
+  const shelfGroup = new THREE.Group();
+  shelfGroup.position.set(0, 0.92, -3.2);
+  scene.add(shelfGroup);
+
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x15131f, roughness: 0.72, metalness: 0.25 });
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xc9a554, roughness: 0.28, metalness: 0.9 });
+  const shelfBoard = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.11, 1.15), woodMat);
+  shelfBoard.position.y = -0.58;
+  const shelfTrim = new THREE.Mesh(new THREE.BoxGeometry(5.84, 0.032, 0.05), brassMat);
+  shelfTrim.position.set(0, -0.53, 0.58);
+  shelfGroup.add(shelfBoard, shelfTrim);
+
+  const shelfXs = [-1.72, 0, 1.72];
+  const shelfMounts = shelfXs.map((sx) => {
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.07, 24), brassMat);
+    ped.position.set(sx, -0.49, 0);
+    shelfGroup.add(ped);
+
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: getGlowTexture(), color: 0xfae4a6, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false,
+    }));
+    halo.position.set(sx, 0.15, -0.15);
+    halo.scale.set(1.5, 1.5, 1);
+    shelfGroup.add(halo);
+
+    const mount = new THREE.Group();
+    mount.position.set(sx, 0.05, 0);
+    shelfGroup.add(mount);
+    return { mount, halo, mesh: null };
+  });
+
+  // 手前・錬成陣の黄金星図
   const sigilMat = new THREE.MeshBasicMaterial({
-    map: getAstrolabeSigilTexture(), color: 0xe8c772, transparent: true, opacity: 0.38,
+    map: getAstrolabeSigilTexture(), color: 0xe8c772, transparent: true, opacity: 0.36,
     blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
   });
-  const sigilPlane = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6), sigilMat);
-  sigilPlane.position.set(0, -0.05, -0.8);
+  const sigilPlane = new THREE.Mesh(new THREE.PlaneGeometry(4.0, 4.0), sigilMat);
+  sigilPlane.position.set(0, -0.22, -0.4);
   scene.add(sigilPlane);
 
-  // 待機中の3滴オーブ群
+  // 選択中の3原液オーブ群
   const orbitGroup = new THREE.Group();
+  orbitGroup.position.set(0, -0.22, 0.2);
   scene.add(orbitGroup);
   let orbitOrbs = [];
 
-  // 3D 黒曜スラグ（ジオード殻）構築
-  const slagGroup = new THREE.Group();
-  slagGroup.visible = false;
-  scene.add(slagGroup);
-
-  const slagGeo = new THREE.IcosahedronGeometry(1.12, 2);
-  const sp = slagGeo.attributes.position;
-  for (let i = 0; i < sp.count; i++) {
-    const x = sp.getX(i), y = sp.getY(i), z = sp.getZ(i);
-    const n = 0.84 + Math.sin(x * 4.2 + y * 3.1) * 0.12 + Math.cos(z * 5.0 - y * 2.7) * 0.1;
-    sp.setXYZ(i, x * n * 1.06, y * n * 0.94, z * n);
-  }
-  slagGeo.computeVertexNormals();
-  const slagMat = new THREE.MeshStandardMaterial({
-    color: 0x161926, roughness: 0.72, metalness: 0.25, flatShading: true,
-    emissive: 0x090b12, emissiveIntensity: 0.4,
-  });
-  const slagMesh = new THREE.Mesh(slagGeo, slagMat);
-  slagGroup.add(slagMesh);
-
-  // 割れ目の発光ライン（ヒットごとに段階点灯）
-  const crackMat1 = new THREE.LineBasicMaterial({ color: 0xfae4a6, transparent: true, opacity: 0, blending: THREE.AdditiveBlending });
-  const crackMat2 = new THREE.LineBasicMaterial({ color: 0xfae4a6, transparent: true, opacity: 0, blending: THREE.AdditiveBlending });
-  const buildCrackLine = (pts, mat) => {
-    const g = new THREE.BufferGeometry().setFromPoints(pts.map((p) => new THREE.Vector3(...p).normalize().multiplyScalar(1.15)));
-    return new THREE.Line(g, mat);
-  };
-  const crack1a = buildCrackLine([[0.1, 1.0, 0.3], [-0.15, 0.4, 0.9], [0.2, -0.2, 0.95], [-0.1, -0.9, 0.4]], crackMat1);
-  const crack1b = buildCrackLine([[-0.9, 0.3, 0.4], [-0.2, 0.2, 0.96], [0.5, 0.5, 0.7]], crackMat1);
-  const crack2a = buildCrackLine([[0.8, 0.4, 0.5], [0.2, -0.2, 0.95], [0.7, -0.6, 0.5], [0.1, -1.0, -0.2]], crackMat2);
-  const crack2b = buildCrackLine([[-0.6, -0.6, 0.6], [-0.15, 0.4, 0.9], [-0.5, 0.8, -0.3]], crackMat2);
-  const crack2c = buildCrackLine([[0.0, 0.1, -1.0], [0.6, 0.5, -0.6], [0.9, -0.1, 0.3]], crackMat2);
-  slagGroup.add(crack1a, crack1b, crack2a, crack2b, crack2c);
-
-  const slagGlowSprite = addCoreSprite(slagGroup, 0xfae4a6, 2.2, 0.0);
-
-  // 飛び散る黒曜3D破片プール
-  const shards = [];
-  const shardGeo = new THREE.TetrahedronGeometry(0.16, 0);
-  const shardMat = new THREE.MeshStandardMaterial({ color: 0x1b2030, roughness: 0.65, metalness: 0.3, flatShading: true });
-  function spawnShards(count = 12, speed = 0.08) {
-    for (let i = 0; i < count; i++) {
-      const m = new THREE.Mesh(shardGeo, shardMat);
-      m.position.set((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5);
-      const dir = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).normalize();
-      const s = 0.55 + Math.random() * 1.1;
-      m.scale.setScalar(s);
-      scene.add(m);
-      shards.push({
-        mesh: m,
-        vel: dir.multiplyScalar(speed * (0.7 + Math.random() * 0.9)),
-        rot: new THREE.Vector3(Math.random() * 0.25, Math.random() * 0.25, Math.random() * 0.25),
-        life: 1,
-      });
-    }
-  }
+  // タイミング目押し中の中心発光コア
+  const timingCore = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: getGlowTexture(), color: 0xfae4a6, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false,
+  }));
+  timingCore.position.set(0, -0.12, 0.25);
+  timingCore.scale.set(1.2, 1.2, 1);
+  scene.add(timingCore);
 
   // 衝撃リングプール
   const shockRings = [];
   function spawnShockRing(colorHex = 0xfae4a6) {
     const mesh = new THREE.Mesh(
-      new THREE.RingGeometry(0.18, 0.24, 64),
+      new THREE.RingGeometry(0.18, 0.25, 64),
       new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.92, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
     );
-    mesh.position.set(0, 0, 0.3);
+    mesh.position.set(0, -0.12, 0.35);
     scene.add(mesh);
     shockRings.push({ mesh, age: 0 });
   }
 
-  // 完成3D宝石ホルダー
+  // 完成3D標本ホルダー
   const specimenHolder = new THREE.Group();
   scene.add(specimenHolder);
   let currentSpecimen = null;
   let targetSpecScale = 1.05;
   let popScale = 0.1;
 
-  // ステージ状態
-  let mode = "idle"; // idle | slag | ready
-  let slagHits = 0;
-  let slagAuraTier = 0;
-  let slagBounce = 0;
+  // アニメーション状態
+  let mode = "idle"; // idle | timing | ready
+  let timingStep = 0;
   let feverMode = false;
   let accentTarget = new THREE.Color(0xd6b669);
   let bloomBoost = 0;
@@ -763,7 +923,7 @@ export function createStage3D(canvasEl) {
   function resize() {
     const parent = canvasEl.parentElement;
     if (!parent) return;
-    const w = parent.clientWidth || 340, h = parent.clientHeight || 318;
+    const w = parent.clientWidth || 340, h = parent.clientHeight || 328;
     renderer.setSize(w, h, false);
     composer.setSize(w, h);
     bloomPass.setSize(w, h);
@@ -773,21 +933,49 @@ export function createStage3D(canvasEl) {
   resize();
   if (typeof ResizeObserver !== "undefined") new ResizeObserver(resize).observe(canvasEl.parentElement);
 
-  function setDrops(dropIds) {
+  // 奥棚に飾る3D標本を更新
+  function setShelfSpecimens(specimens) {
+    const list = specimens || [];
+    for (let i = 0; i < 3; i++) {
+      const slot = shelfMounts[i];
+      if (slot.mesh) {
+        slot.mount.remove(slot.mesh);
+        disposeObject3D(slot.mesh);
+        slot.mesh = null;
+      }
+      const sp = list[i];
+      if (sp && D.ITEMS[sp.itemId]) {
+        const m = buildSpecimenMesh3D(sp.itemId, { variant: sp.variant || "normal", lite: true });
+        m.scale.setScalar(0.42 * Math.min(1.18, sp.scale3D || 1.0));
+        slot.mount.add(m);
+        slot.mesh = m;
+        const pal = resolveVariantPalette(D.ITEMS[sp.itemId], sp.variant || "normal", false);
+        slot.halo.material.color.set(pal.glow);
+        slot.halo.material.opacity = 0.36;
+      } else {
+        slot.halo.material.opacity = 0.08;
+      }
+    }
+  }
+
+  function setDrops(dropEssIds) {
     orbitOrbs.forEach((o) => { orbitGroup.remove(o); disposeObject3D(o); });
     orbitOrbs = [];
-    const valid = (dropIds || []).filter((id) => D.ESSENCE_MAP[id]);
+    const valid = (dropEssIds || []).filter((id) => D.ESSENCE_MAP[id]);
     valid.forEach((id, i) => {
       const ess = D.ESSENCE_MAP[id];
       const g = new THREE.Group();
-      const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: getGlowTexture(), color: new THREE.Color(ess.c1), transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
-      spr.scale.set(0.78, 0.78, 1);
-      const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      const spr = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: getGlowTexture(), color: new THREE.Color(ess.c1), transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false,
+      }));
+      spr.scale.set(0.84, 0.84, 1);
+      const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }));
       g.add(spr, core);
       g.userData = { baseAngle: (i / Math.max(1, valid.length)) * Math.PI * 2, phase: i * 1.9 };
       orbitGroup.add(g);
       orbitOrbs.push(g);
     });
+
     if (valid.length > 0) {
       const avg = new THREE.Color(0, 0, 0);
       valid.forEach((id) => avg.add(new THREE.Color(D.ESSENCE_MAP[id].c1)));
@@ -798,64 +986,35 @@ export function createStage3D(canvasEl) {
     }
   }
 
-  function showSlag(auraTier = 0) {
-    clearSpecimen();
-    mode = "slag";
-    slagHits = 0;
-    slagAuraTier = auraTier;
-    slagGroup.visible = true;
-    orbitGroup.visible = false;
-    slagGroup.scale.setScalar(0.15);
-    crackMat1.opacity = 0;
-    crackMat2.opacity = 0;
-    slagGlowSprite.material.opacity = 0.08;
-    slagMat.emissive.set(0x090b12);
-    accentTarget.set(0x6b7aa0);
-    slagBounce = 0.25;
+  function setTimingMode(active, stepIdx = 0) {
+    mode = active ? "timing" : (currentSpecimen ? "ready" : "idle");
+    timingStep = stepIdx;
+    if (active) {
+      orbitGroup.visible = true;
+      const stepCols = [0x6ed8ff, 0xdca8ff, 0xfae4a6];
+      accentTarget.set(stepCols[Math.min(2, stepIdx)]);
+    }
   }
 
-  function hitSlag(hitCount, auraTier, isReversal = false) {
-    slagHits = hitCount;
-    slagAuraTier = auraTier;
-    const hex = AURA_COLORS[Math.min(4, auraTier)] || 0xfae4a6;
+  function pulseTimingHit(grade, stepIdx) {
+    timingStep = stepIdx + 1;
+    const colMap = { perfect: 0xfae4a6, great: 0x7dd8ff, good: 0x75e8b8, miss: 0xff5c7c };
+    const hex = colMap[grade] || 0xfae4a6;
     accentTarget.set(hex);
-
-    crackMat1.color.set(hex);
-    crackMat2.color.set(hex);
-    slagGlowSprite.material.color.set(hex);
-    slagMat.emissive.set(hex);
-    slagMat.emissiveIntensity = hitCount === 1 ? 0.22 : 0.48;
-
-    crackMat1.opacity = hitCount >= 1 ? 0.95 : 0;
-    crackMat2.opacity = hitCount >= 2 ? 0.98 : 0;
-    slagGlowSprite.material.opacity = hitCount === 1 ? 0.36 : 0.72;
-
-    slagBounce = isReversal ? 0.42 : 0.26;
-    camShake = isReversal ? 0.18 : 0.09;
-    bloomBoost = isReversal ? 1.35 : 0.55;
-    spawnShards(isReversal ? 16 : 9, isReversal ? 0.11 : 0.075);
     spawnShockRing(hex);
-  }
-
-  function shatterSlag(auraTier = 2) {
-    const hex = AURA_COLORS[Math.min(4, auraTier)] || 0xfae4a6;
-    slagGroup.visible = false;
-    spawnShards(28, 0.14);
-    spawnShockRing(hex);
-    bloomBoost = 1.75;
-    camShake = 0.18;
+    bloomBoost = grade === "perfect" ? 1.35 : grade === "great" ? 0.8 : 0.4;
+    camShake = grade === "perfect" ? 0.14 : 0.07;
   }
 
   function showSpecimen(itemId, opts = {}) {
     const { variant = "normal", scale3D = 1.0 } = opts;
     clearSpecimen();
     mode = "ready";
-    slagGroup.visible = false;
     orbitGroup.visible = false;
 
     currentSpecimen = buildSpecimenMesh3D(itemId, { variant });
     specimenHolder.add(currentSpecimen);
-    targetSpecScale = 1.06 * scale3D;
+    targetSpecScale = 1.08 * scale3D;
     popScale = 0.06;
     rx = 0.16; ry = 0.2; vx = 0; vy = 0.06;
 
@@ -863,7 +1022,7 @@ export function createStage3D(canvasEl) {
     const pal = resolveVariantPalette(it, variant, false);
     accentTarget.set(pal.glow);
     spawnShockRing(parseInt(pal.glow.slice(1), 16) || 0xfae4a6);
-    bloomBoost = Math.max(bloomBoost, 1.15);
+    bloomBoost = 1.35;
   }
 
   function clearSpecimen() {
@@ -873,7 +1032,6 @@ export function createStage3D(canvasEl) {
       currentSpecimen = null;
     }
     mode = "idle";
-    slagGroup.visible = false;
     orbitGroup.visible = true;
   }
 
@@ -888,60 +1046,54 @@ export function createStage3D(canvasEl) {
     accentLight.color.lerp(accentTarget, 0.09);
     rimLight.color.lerp(feverMode ? new THREE.Color(0xff4a72) : new THREE.Color(0x88c8ff), 0.05);
 
-    bloomBoost *= 0.89;
+    bloomBoost *= 0.88;
     camShake *= 0.84;
-    slagBounce *= 0.82;
-    bloomPass.strength = 0.54 + bloomBoost + (mode === "slag" ? slagHits * 0.22 : 0);
+    bloomPass.strength = 0.50 + bloomBoost + (mode === "timing" ? timingStep * 0.14 : 0);
 
-    sigilPlane.rotation.z -= mode === "slag" ? 0.006 + slagHits * 0.008 : 0.0018;
-    sigilMat.color.lerp(mode === "slag" ? accentTarget : (feverMode ? new THREE.Color(0xff7898) : new THREE.Color(0xe8c772)), 0.07);
-    sigilMat.opacity = mode === "slag" ? 0.45 + slagHits * 0.16 : (mode === "ready" ? 0.22 : 0.36);
+    // 工房奥棚の演出（待機中はしっかり見え、完成標本閲覧時は少し後ろへ引いて主役を立てる）
+    const targetShelfY = mode === "idle" ? 0.92 : 1.18;
+    const targetShelfZ = mode === "idle" ? -3.15 : -4.4;
+    shelfGroup.position.y += (targetShelfY - shelfGroup.position.y) * 0.08;
+    shelfGroup.position.z += (targetShelfZ - shelfGroup.position.z) * 0.08;
+    shelfLight.intensity += ((mode === "idle" ? 16 : 7) - shelfLight.intensity) * 0.08;
 
-    const targetZ = mode === "slag" ? 5.5 - slagHits * 0.35 : (mode === "ready" ? 4.85 : 5.85);
+    shelfMounts.forEach((slot, idx) => {
+      if (slot.mesh) {
+        slot.mesh.rotation.y += 0.008 + idx * 0.0015;
+        slot.mesh.position.y = Math.sin(t * 1.6 + idx * 1.8) * 0.04;
+      }
+    });
+
+    // 星図回転
+    sigilPlane.rotation.z -= mode === "timing" ? 0.012 + timingStep * 0.009 : 0.0018;
+    sigilMat.color.lerp(mode === "timing" ? accentTarget : (feverMode ? new THREE.Color(0xff7898) : new THREE.Color(0xe8c772)), 0.07);
+    sigilMat.opacity = mode === "timing" ? 0.62 : (mode === "ready" ? 0.22 : 0.34);
+
+    // カメラワーク
+    const targetZ = mode === "timing" ? 5.2 - timingStep * 0.25 : (mode === "ready" ? 4.85 : 6.15);
+    const targetY = mode === "idle" ? 0.34 : 0.16;
     camera.position.z += (targetZ - camera.position.z) * 0.08;
+    camera.position.y += (targetY - camera.position.y) * 0.08;
     camera.position.x = (Math.random() - 0.5) * camShake;
-    camera.position.y = 0.2 + (Math.random() - 0.5) * camShake;
-    camera.lookAt(0, 0, 0);
+    camera.lookAt(0, mode === "idle" ? 0.1 : 0, 0);
 
-    // 待機中の原液オーブ公転
+    // 原液オーブ公転（タイミング中は高速収束）
     if (orbitGroup.visible) {
+      const rOrb = mode === "timing" ? Math.max(0.42, 1.38 - timingStep * 0.32) : 1.32;
+      const spd = mode === "timing" ? 0.045 + timingStep * 0.025 : 0.014;
       orbitOrbs.forEach((orb) => {
-        orb.userData.baseAngle += 0.014;
+        orb.userData.baseAngle += spd;
         const a = orb.userData.baseAngle;
-        orb.position.set(Math.cos(a) * 1.42, Math.sin(a * 1.5 + orb.userData.phase) * 0.26, Math.sin(a) * 0.78);
+        orb.position.set(Math.cos(a) * rOrb, Math.sin(a * 1.5 + orb.userData.phase) * 0.24, Math.sin(a) * rOrb * 0.58);
       });
     }
 
-    // 黒曜スラグの浮遊＆虹予兆カラーシフト
-    if (slagGroup.visible) {
-      const targetS = 1.0 + slagBounce * 0.35;
-      const curS = slagGroup.scale.x;
-      slagGroup.scale.setScalar(curS + (targetS - curS) * 0.18);
-      slagGroup.rotation.y += 0.009 + slagHits * 0.012;
-      slagGroup.rotation.x = Math.sin(t * 2.2) * 0.16;
-      slagGroup.position.y = Math.sin(t * 2.6) * 0.07;
-
-      if (slagAuraTier === 4 && slagHits >= 1) {
-        const rainbow = new THREE.Color().setHSL((t * 0.45) % 1, 0.9, 0.65);
-        crackMat1.color.copy(rainbow);
-        crackMat2.color.copy(rainbow);
-        slagGlowSprite.material.color.copy(rainbow);
-        slagMat.emissive.copy(rainbow);
-        accentTarget.copy(rainbow);
-      }
-    }
-
-    // 3D破片の物理飛散
-    for (let i = shards.length - 1; i >= 0; i--) {
-      const sh = shards[i];
-      sh.mesh.position.add(sh.vel);
-      sh.vel.y -= 0.0045;
-      sh.mesh.rotation.x += sh.rot.x;
-      sh.mesh.rotation.y += sh.rot.y;
-      sh.life -= 0.024;
-      sh.mesh.scale.setScalar(Math.max(0.001, sh.life));
-      if (sh.life <= 0) { scene.remove(sh.mesh); shards.splice(i, 1); }
-    }
+    // タイミング中心発光核
+    const coreOp = mode === "timing" ? 0.55 + timingStep * 0.15 : 0;
+    timingCore.material.opacity += (coreOp - timingCore.material.opacity) * 0.12;
+    timingCore.material.color.lerp(accentTarget, 0.1);
+    const cScale = 1.0 + timingStep * 0.45 + Math.sin(t * 8) * 0.08;
+    timingCore.scale.set(cScale, cScale, 1);
 
     // 衝撃リング
     for (let i = shockRings.length - 1; i >= 0; i--) {
@@ -952,7 +1104,7 @@ export function createStage3D(canvasEl) {
       if (sr.age >= 1) { scene.remove(sr.mesh); disposeObject3D(sr.mesh); shockRings.splice(i, 1); }
     }
 
-    // 完成3D標本の自転＆極光オーロラシフト
+    // 完成3D標本自転＆極光シフト
     if (currentSpecimen) {
       popScale += (targetSpecScale - popScale) * 0.13;
       specimenHolder.scale.setScalar(popScale);
@@ -960,7 +1112,7 @@ export function createStage3D(canvasEl) {
 
       if (!dragging) {
         vx *= 0.92; vy *= 0.94;
-        ry += vy + 0.0072;
+        ry += vy + 0.0075;
         rx = Math.max(-1.05, Math.min(1.05, rx + vx));
       }
       specimenHolder.rotation.set(rx, ry, 0);
@@ -968,9 +1120,8 @@ export function createStage3D(canvasEl) {
       currentSpecimen.traverse((child) => {
         if (child.userData?.spin) { child.rotation.z += 0.009 * child.userData.spin; child.rotation.y += 0.007 * child.userData.spin; }
         if (child.material?.userData?.auroraShift) {
-          const hCol = new THREE.Color().setHSL((t * 0.22) % 1, 0.85, 0.62);
-          if (child.material.emissive) child.material.emissive.copy(hCol);
-          else child.material.color.copy(hCol);
+          const hCol = new THREE.Color().setHSL((t * 0.22) % 1, 0.88, 0.62);
+          if (child.material.emissive) child.material.emissive.copy(hCol); else child.material.color.copy(hCol);
         }
       });
     }
@@ -979,11 +1130,11 @@ export function createStage3D(canvasEl) {
   }
   animate();
 
-  return { setDrops, showSlag, hitSlag, shatterSlag, showSpecimen, clearSpecimen, setFever, resize };
+  return { setDrops, setShelfSpecimens, setTimingMode, pulseTimingHit, showSpecimen, clearSpecimen, setFever, resize };
 }
 
 function createDummyStage3D() {
-  return { setDrops() {}, showSlag() {}, hitSlag() {}, shatterSlag() {}, showSpecimen() {}, clearSpecimen() {}, setFever() {}, resize() {} };
+  return { setDrops() {}, setShelfSpecimens() {}, setTimingMode() {}, pulseTimingHit() {}, showSpecimen() {}, clearSpecimen() {}, setFever() {}, resize() {} };
 }
 
 // =========================================================
@@ -1000,7 +1151,7 @@ export function mountDetail3D(containerEl, itemId, opts = {}) {
       const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.18;
+      renderer.toneMappingExposure = 1.16;
 
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x060811);
@@ -1013,7 +1164,7 @@ export function mountDetail3D(containerEl, itemId, opts = {}) {
 
       const composer = new EffectComposer(renderer);
       composer.addPass(new RenderPass(scene, camera));
-      const bloom = new UnrealBloomPass(new THREE.Vector2(320, 208), 0.52, 0.5, 0.72);
+      const bloom = new UnrealBloomPass(new THREE.Vector2(320, 212), 0.5, 0.5, 0.72);
       composer.addPass(bloom);
       composer.addPass(new OutputPass());
 
@@ -1049,7 +1200,7 @@ export function mountDetail3D(containerEl, itemId, opts = {}) {
         detailEngine.mesh.traverse((c) => {
           if (c.userData?.spin) c.rotation.z += 0.009 * c.userData.spin;
           if (c.material?.userData?.auroraShift) {
-            const hCol = new THREE.Color().setHSL((t * 0.22) % 1, 0.85, 0.62);
+            const hCol = new THREE.Color().setHSL((t * 0.22) % 1, 0.88, 0.62);
             if (c.material.emissive) c.material.emissive.copy(hCol); else c.material.color.copy(hCol);
           }
         });
@@ -1067,7 +1218,7 @@ export function mountDetail3D(containerEl, itemId, opts = {}) {
 
     containerEl.innerHTML = "";
     containerEl.appendChild(detailEngine.canvas);
-    const w = containerEl.clientWidth || 320, h = containerEl.clientHeight || 208;
+    const w = containerEl.clientWidth || 320, h = containerEl.clientHeight || 212;
     detailEngine.renderer.setSize(w, h, false);
     detailEngine.composer.setSize(w, h);
     detailEngine.bloom.setSize(w, h);
@@ -1083,7 +1234,161 @@ export function stopDetail3D() {
 }
 
 // =========================================================
-// 7. 変異カラー完全対応 2D ファセットサムネイル（キャッシュ付き）
+// 7. 原材料6種の専用イラスト生成（キャッシュ付き）
+// =========================================================
+const essenceIconCache = new Map();
+
+export function getEssenceIconURL(essId) {
+  if (essenceIconCache.has(essId)) return essenceIconCache.get(essId);
+  const ess = D.ESSENCE_MAP[essId];
+  if (!ess) return "";
+
+  const size = 128;
+  const c = document.createElement("canvas");
+  c.width = size; c.height = size;
+  const ctx = c.getContext("2d");
+  const cx = 64, cy = 64;
+
+  // 背後オーラ
+  const aura = ctx.createRadialGradient(cx, cy, 4, cx, cy, 56);
+  aura.addColorStop(0, ess.c1 + "66");
+  aura.addColorStop(0.6, ess.c1 + "18");
+  aura.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = aura;
+  ctx.fillRect(0, 0, size, size);
+
+  const g = ctx.createLinearGradient(22, 16, 106, 112);
+  g.addColorStop(0, "#ffffff");
+  g.addColorStop(0.25, ess.c1);
+  g.addColorStop(1, ess.c2);
+
+  const spark = (x, y, r) => {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.moveTo(x, y - r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.quadraticCurveTo(x, y, x, y + r);
+    ctx.quadraticCurveTo(x, y, x - r, y); ctx.quadraticCurveTo(x, y, x, y - r);
+    ctx.fill();
+    ctx.restore();
+  };
+
+  ctx.save();
+  const shape = ess.iconShape;
+  if (shape === "perfume") {
+    // 花露：アンティーク薔薇香水瓶＋花弁シルエット
+    ctx.beginPath();
+    ctx.moveTo(cx - 10, 36);
+    ctx.bezierCurveTo(cx - 42, 54, cx - 40, 106, cx, 108);
+    ctx.bezierCurveTo(cx + 40, 106, cx + 42, 54, cx + 10, 36);
+    ctx.closePath();
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = "rgba(255,244,230,0.72)"; ctx.lineWidth = 1.6; ctx.stroke();
+    // 金の蓋＆首輪
+    ctx.fillStyle = "#ebc96e";
+    ctx.fillRect(cx - 12, 30, 24, 7);
+    ctx.beginPath(); ctx.arc(cx, 20, 10, 0, Math.PI * 2); ctx.fill();
+    // 中の花弁マーク
+    ctx.fillStyle = "rgba(255,255,255,0.28)";
+    ctx.beginPath(); ctx.ellipse(cx, 74, 12, 18, -0.3, 0, Math.PI * 2); ctx.fill();
+    spark(cx - 12, 62, 8);
+  } else if (shape === "hex") {
+    // 石英：透明な六角柱ポイント水晶＋脇結晶
+    const drawPt = (ox, oy, w, h, rot) => {
+      ctx.save(); ctx.translate(ox, oy); ctx.rotate(rot);
+      ctx.beginPath();
+      ctx.moveTo(0, -h); ctx.lineTo(w, -h * 0.62); ctx.lineTo(w * 0.85, 0); ctx.lineTo(-w * 0.85, 0); ctx.lineTo(-w, -h * 0.62);
+      ctx.closePath();
+      ctx.fillStyle = g; ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,0.24)";
+      ctx.beginPath(); ctx.moveTo(0, -h); ctx.lineTo(w, -h * 0.62); ctx.lineTo(0, 0); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.72)"; ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.restore();
+    };
+    drawPt(cx - 18, 104, 14, 58, -0.28);
+    drawPt(cx + 18, 104, 13, 52, 0.3);
+    drawPt(cx, 108, 20, 88, 0);
+    spark(cx + 2, 26, 9);
+  } else if (shape === "resin") {
+    // 琥珀：丸みを帯びた太古の黄金樹液塊＋内部の光の核
+    ctx.beginPath();
+    ctx.moveTo(cx, 16);
+    ctx.bezierCurveTo(106, 22, 110, 82, 82, 106);
+    ctx.bezierCurveTo(54, 118, 20, 96, 22, 56);
+    ctx.bezierCurveTo(24, 30, 42, 14, cx, 16);
+    ctx.closePath();
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = "#ffe596"; ctx.lineWidth = 1.8; ctx.stroke();
+    // 内部の閉じ込められた光粒
+    ctx.fillStyle = "rgba(255,250,210,0.45)";
+    ctx.beginPath(); ctx.ellipse(cx + 4, cy + 4, 16, 22, 0.35, 0, Math.PI * 2); ctx.fill();
+    spark(cx - 10, cy - 12, 10);
+  } else if (shape === "shell") {
+    // 深海：真珠を抱く二枚貝のシルエット
+    ctx.beginPath();
+    ctx.moveTo(cx, 104);
+    ctx.bezierCurveTo(18, 96, 12, 42, 34, 24);
+    ctx.quadraticCurveTo(cx, 12, 94, 24);
+    ctx.bezierCurveTo(116, 42, 110, 96, cx, 104);
+    ctx.closePath();
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = "rgba(220,248,255,0.75)"; ctx.lineWidth = 1.5; ctx.stroke();
+    // 貝殻の放射筋
+    ctx.strokeStyle = "rgba(255,255,255,0.28)"; ctx.lineWidth = 1.1;
+    [-34, -18, 0, 18, 34].forEach((dx) => {
+      ctx.beginPath(); ctx.moveTo(cx, 100); ctx.lineTo(cx + dx, 26); ctx.stroke();
+    });
+    // 中央の真珠
+    const pg = ctx.createRadialGradient(cx - 6, cy + 2, 2, cx, cy + 8, 22);
+    pg.addColorStop(0, "#ffffff"); pg.addColorStop(0.5, "#d8f8ff"); pg.addColorStop(1, "#5ca8d6");
+    ctx.fillStyle = pg;
+    ctx.beginPath(); ctx.arc(cx, cy + 8, 20, 0, Math.PI * 2); ctx.fill();
+    spark(cx - 6, cy + 2, 8);
+  } else if (shape === "flame") {
+    // 業火：炎を纏う深紅の辰砂結晶アンプル
+    ctx.beginPath();
+    ctx.moveTo(cx, 12);
+    ctx.bezierCurveTo(96, 42, 106, 86, cx, 112);
+    ctx.bezierCurveTo(22, 86, 32, 42, cx, 12);
+    ctx.closePath();
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = "#ffd08a"; ctx.lineWidth = 1.6; ctx.stroke();
+    // 内部の高温コア
+    ctx.fillStyle = "rgba(255,236,156,0.55)";
+    ctx.beginPath();
+    ctx.moveTo(cx, 44); ctx.bezierCurveTo(80, 62, 80, 90, cx, 102); ctx.bezierCurveTo(48, 90, 48, 62, cx, 44);
+    ctx.fill();
+    spark(cx, 54, 10);
+  } else {
+    // 星辰：四芒星と軌道輪を纏う隕鉄の星核
+    ctx.strokeStyle = "rgba(250,228,166,0.8)"; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.ellipse(cx, cy, 48, 16, -0.42, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
+      const r = i % 2 === 0 ? 44 : 16;
+      const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.4; ctx.stroke();
+    spark(cx, cy, 12);
+  }
+  ctx.restore();
+
+  const url = c.toDataURL("image/png");
+  essenceIconCache.set(essId, url);
+  return url;
+}
+
+export function renderEssenceIconHTML(essId, size = 38) {
+  const src = getEssenceIconURL(essId);
+  return `<img src="${src}" width="${size}" height="${size}" alt="" />`;
+}
+
+// =========================================================
+// 8. 変異カラー対応 2D 標本サムネイル（キャッシュ付き）
 // =========================================================
 const thumbCache = new Map();
 
@@ -1131,10 +1436,10 @@ export function getItemThumbURL(itemId, opts = {}) {
       return g;
     }
     if (variant === "eclipse") {
-      g.addColorStop(0, "#38243a"); g.addColorStop(0.35, "#0d0914"); g.addColorStop(1, "#5c081e");
+      g.addColorStop(0, "#38243a"); g.addColorStop(0.35, "#0d0914"); g.addColorStop(1, "#6b0622");
       return g;
     }
-    g.addColorStop(0, "#ffffff"); g.addColorStop(0.24, pal.c1); g.addColorStop(1, pal.c2);
+    g.addColorStop(0, "#ffffff"); g.addColorStop(0.22, pal.c1); g.addColorStop(1, pal.c2);
     return g;
   };
 
@@ -1158,7 +1463,7 @@ export function getItemThumbURL(itemId, opts = {}) {
     ctx.beginPath();
     innerPts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
     ctx.closePath();
-    ctx.fillStyle = unknown ? "rgba(255,255,255,0.04)" : (variant === "eclipse" ? "rgba(255,51,92,0.28)" : "rgba(255,255,255,0.28)");
+    ctx.fillStyle = unknown ? "rgba(255,255,255,0.04)" : (variant === "eclipse" ? "rgba(255,51,92,0.32)" : "rgba(255,255,255,0.28)");
     ctx.fill();
 
     ctx.strokeStyle = unknown ? "rgba(255,255,255,0.14)" : (variant === "gilded" ? "#ffe48a" : variant === "eclipse" ? "#ff5c7c" : "rgba(255,248,230,0.62)");
@@ -1201,23 +1506,36 @@ export function getItemThumbURL(itemId, opts = {}) {
       ctx.fillStyle = unknown ? "#2c344a" : "#e8c772";
       ctx.beginPath(); ctx.moveTo(cx, 12); ctx.lineTo(cx + 10, 24); ctx.lineTo(cx, 34); ctx.lineTo(cx - 10, 24); ctx.closePath(); ctx.fill();
       drawSparkle(cx - 10, cy + 2, 8);
-    } else {
-      // orb / cosmos / egg
+    } else if (s === "cosmos" || s === "egg") {
+      // サムネイルでも宇宙っぽく星屑と渦を描く
       ctx.beginPath();
-      if (s === "egg") ctx.ellipse(cx, cy + 2, 32, 44, 0, 0, Math.PI * 2);
+      if (s === "egg") ctx.ellipse(cx, cy + 2, 33, 44, 0, 0, Math.PI * 2);
       else ctx.arc(cx, cy, 38, 0, Math.PI * 2);
-      ctx.fillStyle = makeFillGrad(); ctx.fill();
-      ctx.strokeStyle = unknown ? "rgba(255,255,255,0.14)" : (variant === "eclipse" ? "#ff5c7c" : "rgba(247,230,178,0.72)");
-      ctx.lineWidth = 1.5; ctx.stroke();
-      if ((s === "cosmos" || s === "egg") && !unknown) {
+      const cg = ctx.createRadialGradient(cx, cy, 3, cx, cy, 42);
+      if (unknown) { cg.addColorStop(0, "#242c44"); cg.addColorStop(1, "#0a0d18"); }
+      else { cg.addColorStop(0, s === "egg" ? "#ff3b62" : "#b89eff"); cg.addColorStop(0.5, pal.c2); cg.addColorStop(1, "#06091c"); }
+      ctx.fillStyle = cg; ctx.fill();
+      ctx.strokeStyle = unknown ? "rgba(255,255,255,0.14)" : (variant === "eclipse" ? "#ff5c7c" : "rgba(247,230,178,0.8)");
+      ctx.lineWidth = 1.6; ctx.stroke();
+      if (!unknown) {
+        // 小さな星粒
+        ctx.fillStyle = "#ffffff";
+        [[-14, -10, 1.8], [16, -8, 1.5], [-8, 16, 1.4], [12, 14, 1.9], [0, -18, 1.4], [-18, 4, 1.3]].forEach(([dx, dy, r]) => {
+          ctx.beginPath(); ctx.arc(cx + dx, cy + dy, r, 0, Math.PI * 2); ctx.fill();
+        });
         ctx.strokeStyle = variant === "eclipse" ? "#ff5c7c" : "rgba(247, 230, 178, 0.85)";
         ctx.lineWidth = 1.4;
         ctx.beginPath(); ctx.ellipse(cx, cy, 52, 15, -0.38, 0, Math.PI * 2); ctx.stroke();
         ctx.beginPath(); ctx.ellipse(cx, cy, 46, 12, 0.42, 0, Math.PI * 2); ctx.stroke();
-        drawSparkle(cx, cy, s === "egg" ? 13 : 9);
-      } else {
-        drawSparkle(cx - 12, cy - 14, 9);
+        drawSparkle(cx, cy, s === "egg" ? 12 : 9);
       }
+    } else {
+      // orb
+      ctx.beginPath(); ctx.arc(cx, cy, 38, 0, Math.PI * 2);
+      ctx.fillStyle = makeFillGrad(); ctx.fill();
+      ctx.strokeStyle = unknown ? "rgba(255,255,255,0.14)" : "rgba(247,230,178,0.72)";
+      ctx.lineWidth = 1.5; ctx.stroke();
+      drawSparkle(cx - 12, cy - 14, 10);
     }
   };
 
@@ -1229,7 +1547,6 @@ export function getItemThumbURL(itemId, opts = {}) {
     drawMainShape();
   }
 
-  // 変異の周囲リング装飾
   if (!unknown && variant && variant !== "normal") {
     ctx.strokeStyle = variant === "aurora" ? "#9ceeff" : variant === "eclipse" ? "#ff5c7c" : variant === "nebula" ? "#dca8ff" : "#fae4a6";
     ctx.lineWidth = 1.6;
