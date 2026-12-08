@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700&family=Shippori+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=71" />
+  <link rel="stylesheet" href="./style.css?v=8" />
   <script type="importmap">
   {
     "imports": {
@@ -52,6 +52,9 @@
         <div class="gold-readout">
           <span id="stat-gold">0</span><span class="unit">G</span>
         </div>
+        <button id="btn-guide" class="icon-btn guide-btn" title="鑑定・グレード解説" aria-label="鑑定・グレード解説">
+          <span>?</span>
+        </button>
         <button id="btn-sound" class="icon-btn" title="音響" aria-label="音響">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
             <path d="M11 5L6 9H2v6h4l5 4V5z"/>
@@ -71,12 +74,12 @@
     <div class="meta-strip">
       <div class="meta-item">
         <span class="meta-k">GRIMOIRE</span>
-        <span id="stat-dex" class="meta-v">0 / 9</span>
+        <span id="stat-dex" class="meta-v">0 / 12</span>
       </div>
       <div class="meta-divider"></div>
       <div class="meta-item">
-        <span class="meta-k">VARIANTS</span>
-        <span id="stat-var-count" class="meta-v accent-violet">0 / 45</span>
+        <span class="meta-k">ALTAR BINGO</span>
+        <span id="stat-bingo" class="meta-v accent-gold">0 列 (Lv.1)</span>
       </div>
       <div class="meta-divider"></div>
       <div class="meta-item fever-item">
@@ -90,7 +93,7 @@
 
       <!-- ================= TAB 1: 調合 ================= -->
       <section id="tab-atelier" class="tab-panel active">
-        <!-- 3D WebGL 工房ステージ（奥の展示棚＋手前の錬成陣） -->
+        <!-- 3D WebGL 錬成室ステージ（奥の標本棚＋リノベ空間＋手前の作業台） -->
         <div id="alchemy-stage" class="alchemy-stage state-idle">
           <canvas id="stage-3d-canvas" class="stage-3d-canvas"></canvas>
 
@@ -113,7 +116,6 @@
               </div>
             </div>
 
-            <!-- 視認性の高い精密収束リング（SVG） -->
             <div class="timing-reticle" aria-hidden="true">
               <svg viewBox="0 0 220 220" class="timing-svg">
                 <circle cx="110" cy="110" r="92" class="tr-outer-guide" />
@@ -139,6 +141,7 @@
                 <div class="appraisal-tags">
                   <span id="res-tier-pill" class="attr-pill">T1</span>
                   <span id="res-variant-pill" class="attr-pill pill-var hidden">黄金脈</span>
+                  <span id="res-variant2-pill" class="attr-pill pill-eclipse hidden">双晶構造</span>
                   <span id="res-size-pill" class="attr-pill pill-vec hidden">特大</span>
                   <span id="res-new-pill" class="attr-pill pill-new hidden">初発見</span>
                 </div>
@@ -151,9 +154,15 @@
             </div>
           </div>
 
+          <div id="res-mult-breakdown" class="res-mult-breakdown"></div>
           <div id="res-downgrade-note" class="res-downgrade-note hidden"></div>
           <div id="res-hint-whisper" class="res-hint-whisper hidden"></div>
           <p id="res-desc" class="res-desc"></p>
+
+          <!-- ビンゴ祭壇へそのまま納品できる場合のワンタップボタン -->
+          <button id="btn-direct-altar" class="btn btn-altar-direct hidden">
+            ✦ 祭壇ビンゴのマスへ直接納品する
+          </button>
 
           <div class="appraisal-actions">
             <button id="btn-keep" class="btn btn-gold-solid">標本棚へ収める</button>
@@ -161,7 +170,7 @@
           </div>
         </div>
 
-        <!-- 3スロット＋特性つき6本ドラフト仕入れトレイ -->
+        <!-- 3スロット＋禁断の生贄触媒＋6本ドラフト -->
         <div id="synthesis-controls" class="synthesis-controls">
           <div class="drops-row">
             <button id="drop-slot-0" class="drop-slot" data-drop="0">
@@ -176,6 +185,15 @@
               <span class="drop-idx">III</span>
               <div class="drop-inner" id="drop-inner-2"></div>
             </button>
+          </div>
+
+          <!-- 禁断の継承錬成：完成標本を生贄触媒として捧げる枠（任意） -->
+          <div id="sacrifice-bar" class="sacrifice-bar">
+            <button id="btn-pick-sacrifice" class="sacrifice-pick-btn">
+              <span class="sac-icon">✦</span>
+              <span id="sac-label" class="sac-label">継承触媒（任意）：完成標本を捧げて二重変異・神話サイズ・秘宝T4を狙う</span>
+            </button>
+            <button id="btn-clear-sacrifice" class="sac-clear-btn hidden" aria-label="触媒を外す">×</button>
           </div>
 
           <!-- 発動中の特性プレビュー -->
@@ -195,7 +213,7 @@
             <button id="btn-rescue" class="btn-dark-sm btn-forage">夜露を売る (+80G)</button>
           </div>
 
-          <!-- 6本ドラフト原液トレイ（3×2で見やすくタップしやすい） -->
+          <!-- 6本ドラフト原液トレイ -->
           <div class="essence-panel">
             <div class="essence-head">
               <span class="essence-title">今夜の入荷原液（6本から3本選択）</span>
@@ -206,12 +224,32 @@
         </div>
       </section>
 
-      <!-- ================= TAB 2: 図鑑＆特別展示 ================= -->
+      <!-- ================= TAB 2: 納品ビンゴ祭壇＆工房リノベ ================= -->
+      <section id="tab-altar" class="tab-panel">
+        <!-- 3D工房リノベーション進捗カード -->
+        <div id="reno-card" class="reno-card"></div>
+
+        <!-- 表・裏 祭壇切替 -->
+        <div id="altar-board-tabs" class="seg-bar seg-2">
+          <button class="seg-btn active" data-board="surface">表の祭壇（試練）</button>
+          <button class="seg-btn" data-board="abyss" id="btn-abyss-tab">裏の祭壇（深淵）</button>
+        </div>
+
+        <!-- 5×5 ビンゴ石板 -->
+        <div id="bingo-grid" class="bingo-grid"></div>
+
+        <!-- 選択中マスの納品インスペクタ -->
+        <div id="bingo-inspector" class="bingo-inspector">
+          <div class="empty-state" style="padding:12px;">石板のマスをタップすると、条件と納品できる手持ち標本が表示されます</div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 3: 図鑑＆特別展示 ================= -->
       <section id="tab-grimoire" class="tab-panel">
         <div class="showcase-panel">
           <div class="showcase-head">
             <span class="showcase-en">WUNDERKAMMER</span>
-            <span class="showcase-jp">特別展示（調合画面の奥棚に反映）</span>
+            <span id="showcase-sub" class="showcase-jp">特別展示（工房の奥棚に反映）</span>
           </div>
           <div id="showcase-row" class="showcase-row"></div>
           <div id="synergy-bar" class="synergy-bar"></div>
@@ -219,9 +257,15 @@
 
         <div class="section-head-bar">
           <span>九大傑作グリモワール（9種）</span>
-          <span class="section-sub-note">Tier 2〜3は高共鳴精度が必要</span>
+          <button class="head-link-btn" data-open-guide="1">グレード解説 ?</button>
         </div>
         <div id="grimoire-grid" class="grimoire-3x3"></div>
+
+        <div class="section-head-bar">
+          <span>禁断の秘宝 — TIER IV（継承錬成限定・3種）</span>
+          <span class="section-sub-note">生贄触媒で解放</span>
+        </div>
+        <div id="secret-grid" class="grimoire-3x3"></div>
 
         <div class="cabinet-toolbar">
           <div class="cabinet-count">
@@ -240,7 +284,7 @@
         <div id="cabinet-grid" class="tile-grid"></div>
       </section>
 
-      <!-- ================= TAB 3: 工房強化 ================= -->
+      <!-- ================= TAB 4: 工房強化 ================= -->
       <section id="tab-workshop" class="tab-panel">
         <div class="section-intro">
           <div class="panel-title-en">ATELIER WORKSHOP</div>
@@ -263,7 +307,7 @@
 
     </main>
 
-    <!-- 下部ナビ（3タブ） -->
+    <!-- 下部ナビ（4タブ：調合・祭壇・図鑑展示・工房強化） -->
     <nav class="bottom-nav" aria-label="メインナビゲーション">
       <button class="nav-btn active" data-tab="atelier">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
@@ -271,6 +315,16 @@
           <path d="M7.5 15h9"/>
         </svg>
         <span>調合</span>
+      </button>
+      <button class="nav-btn" data-tab="altar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="1"/>
+          <rect x="14" y="3" width="7" height="7" rx="1"/>
+          <rect x="3" y="14" width="7" height="7" rx="1"/>
+          <rect x="14" y="14" width="7" height="7" rx="1"/>
+        </svg>
+        <span>祭壇</span>
+        <span id="altar-nav-dot" class="nav-alert-dot hidden"></span>
       </button>
       <button class="nav-btn" data-tab="grimoire">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
@@ -298,6 +352,39 @@
     </div>
   </div>
 
+  <!-- モーダル：生贄触媒ピッカー -->
+  <div id="sacrifice-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">継承触媒（生贄）を選ぶ</div>
+        <button class="modal-close" data-close-modal="sacrifice-modal" aria-label="閉じる">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <p class="settings-desc">選んだ標本は調合時に消費され、<strong>二重変異・神話サイズ(100ct+)・禁断のTier 4秘宝</strong>への扉を開きます（ロック・展示中は選択不可）。</p>
+      <div id="sacrifice-picker-grid" class="tile-grid"></div>
+    </div>
+  </div>
+
+  <!-- モーダル：鑑定・グレード完全解説 -->
+  <div id="guide-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">鑑定グレード・錬金解説</div>
+        <button class="modal-close" data-close-modal="guide-modal" aria-label="閉じる">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="guide-tabs" class="seg-bar seg-4" style="margin-bottom:10px;">
+        <button class="seg-btn active" data-guide-tab="grades">ランク・サイズ</button>
+        <button class="seg-btn" data-guide-tab="variants">レア変異</button>
+        <button class="seg-btn" data-guide-tab="mods">原液特性</button>
+        <button class="seg-btn" data-guide-tab="endgame">継承・Tier4</button>
+      </div>
+      <div id="guide-body" class="guide-body"></div>
+    </div>
+  </div>
+
   <!-- モーダル：設定・記録 -->
   <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-card">
@@ -317,7 +404,7 @@
     </div>
   </div>
 
-  <script src="./data.js?v=71"></script>
-  <script type="module" src="./app.js?v=72"></script>
+  <script src="./data.js?v=8"></script>
+  <script type="module" src="./app.js?v=8"></script>
 </body>
 </html>
