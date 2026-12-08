@@ -13,7 +13,7 @@ import {
   stopDetail3D,
   renderItemThumbHTML,
   renderEssenceIconHTML,
-} from "./renderer.js?v=71";
+} from "./renderer.js?v=72";
 
 const D = window.GAME_DATA;
 const SAVE_KEY = "nocturnal_alchemist_save_v71";
